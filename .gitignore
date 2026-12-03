@@ -11,3 +11,4 @@ captures/
 
 # stray JVM user.home artifacts from sandboxed builds
 /?/
+/out/
