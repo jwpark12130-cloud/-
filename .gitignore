@@ -1,0 +1,13 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+captures/
+*.iml
+.idea/
+*.hprof
+.DS_Store
+
+# stray JVM user.home artifacts from sandboxed builds
+/?/
