@@ -1,0 +1,787 @@
+/* =========================================================================
+   유뷤무환 리듬 마스터 · offline API
+   ---------------------------------------------------------------------------
+   The web version of this game talks to a small server through
+   `fetch('api/...')`.  Inside the Android APK there is no server at all, so
+   this file stands in for it: it replaces window.fetch for the `api/...`
+   URLs and answers every call from localStorage.
+
+   Everything a player owns (accounts, PINs, settings, best scores, progress,
+   gems, shared songs, battle rooms) lives on the phone.  Several local
+   profiles can exist side by side and each keeps its own records.
+   The PIN hash below is only a device-local gate so a 4-digit PIN does not
+   sit in storage as plain text - it is not, and cannot be, real security.
+   ========================================================================= */
+(function () {
+  'use strict';
+
+  var DB_KEY = 'rhythm.offline.v1';
+  var TOKEN_KEY = 'rhythm.offline.token';
+  var SCHEMA = 1;
+  var MAX_STATE = 170 * 1024;
+  var ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var ROOM_TTL = 3 * 3600 * 1000;
+  var CAP = { friendly: 2, coop: 2, team2: 4, team4: 8 };
+  var BOT_NAMES = ['네온', '루미', '체리', '제로', '아리', '카이', '유리'];
+  var STYLES = ['synthwave', 'edm', 'rock', 'lofi', 'ballad', 'chiptune'];
+  var DIFF_MULT = { easy: 1.0, normal: 1.6, difficult: 2.2, crazy: 2.9 };
+
+  /* friendly AI rivals so the ranking screens have somebody to beat while the
+     phone is offline - names, not real players, with fixed habits. */
+  var RIVALS = [
+    { id: 'ai_neon', name: '네온', rp: 3180, games: 142, diff: 'crazy', skill: 0.93, best: 486300 },
+    { id: 'ai_lumi', name: '루미', rp: 2860, games: 118, diff: 'crazy', skill: 0.88, best: 431900 },
+    { id: 'ai_cherry', name: '체리', rp: 2410, games: 96, diff: 'difficult', skill: 0.90, best: 288400 },
+    { id: 'ai_zero', name: '제로', rp: 2050, games: 84, diff: 'difficult', skill: 0.82, best: 245600 },
+    { id: 'ai_ari', name: '아리', rp: 1690, games: 71, diff: 'normal', skill: 0.93, best: 118700 },
+    { id: 'ai_kai', name: '카이', rp: 1320, games: 58, diff: 'normal', skill: 0.84, best: 96400 },
+    { id: 'ai_yuri', name: '유리', rp: 980, games: 47, diff: 'normal', skill: 0.72, best: 71800 },
+    { id: 'ai_byeol', name: '별이', rp: 640, games: 33, diff: 'easy', skill: 0.95, best: 42300 },
+    { id: 'ai_dawn', name: '새벽', rp: 380, games: 21, diff: 'easy', skill: 0.82, best: 31100 },
+    { id: 'ai_morae', name: '모래', rp: 150, games: 9, diff: 'easy', skill: 0.65, best: 17600 }
+  ];
+
+  /* ------------------------------------------------------------ storage -- */
+  var LS = null, SS = null;
+  try { LS = window.localStorage; } catch (e) { LS = null; }
+  try { SS = window.sessionStorage; } catch (e) { SS = null; }
+
+  var nativeFetch = (typeof window.fetch === 'function') ? window.fetch.bind(window) : null;
+
+  function now() { return Date.now(); }
+  function round1(n) { return Math.round((n || 0) * 10) / 10; }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function fnv(str) {
+    var h = 2166136261 >>> 0;
+    str = String(str);
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function randToken() {
+    var s = '';
+    for (var i = 0; i < 4; i++) s += fnv(now() + ':' + Math.random() + ':' + i).toString(36);
+    return 'of' + s.slice(0, 30);
+  }
+  function hashPin(salt, pin) { return fnv(salt + '::' + pin + '::' + salt); }
+
+  var db = null;
+  function load() {
+    if (db) return db;
+    var raw = null;
+    try { raw = LS ? LS.getItem(DB_KEY) : null; } catch (e) { raw = null; }
+    var parsed = null;
+    if (raw) { try { parsed = JSON.parse(raw); } catch (e) { parsed = null; } }
+    if (!parsed || typeof parsed !== 'object') parsed = {};
+    if (!Array.isArray(parsed.users)) parsed.users = [];
+    if (!Array.isArray(parsed.rooms)) parsed.rooms = [];
+    if (!Array.isArray(parsed.custom)) parsed.custom = [];
+    if (!parsed.sessions || typeof parsed.sessions !== 'object') parsed.sessions = {};
+    if (typeof parsed.nextUid !== 'number') parsed.nextUid = 1;
+    if (typeof parsed.nextSongId !== 'number') parsed.nextSongId = 1;
+    parsed.v = SCHEMA;
+    parsed.users.forEach(function (u) {
+      if (!Array.isArray(u.scores)) u.scores = [];
+      if (typeof u.gems !== 'number') u.gems = 0;
+      if (typeof u.rp !== 'number') u.rp = 0;
+      if (typeof u.plays !== 'number') u.plays = 0;
+    });
+    db = parsed;
+    return db;
+  }
+  function save() {
+    if (!db) return false;
+    try {
+      if (LS) LS.setItem(DB_KEY, JSON.stringify(db));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* ------------------------------------------------------------- helpers -- */
+  function cleanNick(name) {
+    name = String(name == null ? '' : name).replace(/\s+/g, ' ').trim();
+    if (name.length < 2 || name.length > 12) return null;
+    return name;
+  }
+  function nickKey(name) { return String(name || '').toLowerCase(); }
+  function findById(id) {
+    for (var i = 0; i < db.users.length; i++) if (db.users[i].id === id) return db.users[i];
+    return null;
+  }
+  function findByNick(name) {
+    var k = nickKey(name);
+    for (var i = 0; i < db.users.length; i++) if (db.users[i].nickKey === k) return db.users[i];
+    return null;
+  }
+  function userPublic(u) {
+    return { id: u.id, nickname: u.nickname, gems: u.gems, rp: u.rp, plays: u.plays };
+  }
+  function userState(u) {
+    return { settings: u.settings || null, best: u.best || null, progress: u.progress || null };
+  }
+  function tierOf(rp) {
+    var steps = [[0, 'BRONZE'], [500, 'SILVER'], [1000, 'GOLD'], [1500, 'PLATINUM'], [2000, 'DIAMOND'], [2600, 'MASTER']];
+    var name = steps[0][1];
+    for (var i = 0; i < steps.length; i++) if (rp >= steps[i][0]) name = steps[i][1];
+    return name;
+  }
+  function gradeOf(acc) {
+    if (acc >= 99.5) return 'SS';
+    if (acc >= 99.0) return 'S';
+    if (acc >= 90.0) return 'A';
+    if (acc >= 85.0) return 'B';
+    if (acc >= 80.0) return 'C';
+    if (acc >= 70.0) return 'D';
+    if (acc >= 50.0) return 'E';
+    return 'F';
+  }
+  function headerVal(headers, name) {
+    if (!headers) return '';
+    var want = name.toLowerCase();
+    if (typeof headers.get === 'function') { try { return headers.get(name) || ''; } catch (e) { return ''; } }
+    for (var k in headers) {
+      if (Object.prototype.hasOwnProperty.call(headers, k) && k.toLowerCase() === want) {
+        var v = headers[k];
+        return v == null ? '' : String(v);
+      }
+    }
+    return '';
+  }
+  function sessionUser(headers) {
+    var t = headerVal(headers, 'x-session');
+    if (!t) return null;
+    var id = db.sessions[t];
+    if (id == null) return null;
+    return findById(id);
+  }
+  function newSession(uid) {
+    var t = randToken();
+    db.sessions[t] = uid;
+    /* keep the token table from growing forever */
+    var keys = Object.keys(db.sessions);
+    if (keys.length > 24) keys.slice(0, keys.length - 24).forEach(function (k) { delete db.sessions[k]; });
+    return t;
+  }
+  function bytesOf(str) {
+    try { return new Blob([str]).size; } catch (e) { return str.length * 3; }
+  }
+  function tooBig(v) {
+    try { return bytesOf(JSON.stringify(v)) > MAX_STATE; } catch (e) { return true; }
+  }
+  function queryParam(q, name) {
+    if (!q) return '';
+    var parts = q.split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var kv = parts[i].split('=');
+      if (decodeURIComponent(kv[0] || '') === name) return decodeURIComponent((kv[1] || '').replace(/\+/g, ' '));
+    }
+    return '';
+  }
+
+  /* song metadata straight from the game's own list, so an offline ranking
+     can scale with the length of the chart. */
+  function songInfo(key) {
+    var list = window.RHYTHM_SONGS || [];
+    for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i];
+    return null;
+  }
+  function noteCount(key, note, diff) {
+    var s = songInfo(key);
+    if (!s || !s.counts) return 0;
+    var c = s.counts[note] || s.counts.melody || {};
+    return c[diff] || c.normal || 0;
+  }
+  function bestOnSong(u, key) {
+    var best = null;
+    (u.scores || []).forEach(function (s) {
+      if (s.song !== key) return;
+      if (!best || s.score > best.score) best = s;
+    });
+    return best;
+  }
+  function bestScore(u) {
+    var m = 0;
+    (u.scores || []).forEach(function (s) { if (s.score > m) m = s.score; });
+    return m;
+  }
+
+  /* a rival's result on one song: fixed by song key + name, so it never
+     changes between screens or app launches */
+  function rivalSong(r, key) {
+    var n = noteCount(key, 'melody', r.diff);
+    var rng = mulberry32(fnv(key + '|' + r.id));
+    var base = n ? n * 360 * (DIFF_MULT[r.diff] || 1) : 62000;
+    var score = Math.round(base * (r.skill * 0.86 + rng() * 0.16));
+    var acc = round1(86 + r.skill * 12 - rng() * 2.4);
+    return {
+      nickname: r.name,
+      score: score,
+      acc: acc,
+      grade: gradeOf(acc),
+      diff: r.diff,
+      note: 'melody',
+      combo: Math.round((n || 120) * (0.82 + rng() * 0.18)),
+      at: 1760000000 - Math.round(rng() * 900000)
+    };
+  }
+
+  /* ------------------------------------------------------------- accounts */
+  function apiLoad() {
+    return [200, {
+      ok: true,
+      announcements: [],
+      has_users: db.users.length > 0,
+      server: today()
+    }];
+  }
+
+  function apiRegister(body) {
+    var nick = cleanNick(body && body.nickname);
+    var pin = String(body && body.pin != null ? body.pin : '');
+    if (!nick) return [400, { ok: false, error: 'bad_nickname' }];
+    if (!/^\d{4}$/.test(pin)) return [400, { ok: false, error: 'bad_pin' }];
+    if (findByNick(nick)) return [409, { ok: false, error: 'nickname_taken' }];
+    var u = {
+      id: db.nextUid++, nickname: nick, nickKey: nickKey(nick),
+      salt: fnv(now() + ':' + Math.random()).toString(36), pinHash: '',
+      gems: 200, rp: 0, plays: 0, created: now(), seen: now(),
+      settings: null, best: null, progress: null, scores: []
+    };
+    u.pinHash = hashPin(u.salt, pin);
+    db.users.push(u);
+    var token = newSession(u.id);
+    save();
+    return [200, { ok: true, token: token, user: userPublic(u), state: userState(u) }];
+  }
+
+  function apiLogin(body) {
+    var nick = cleanNick(body && body.nickname);
+    var pin = String(body && body.pin != null ? body.pin : '');
+    if (!nick || !/^\d{4}$/.test(pin)) return [400, { ok: false, error: 'bad_login' }];
+    var u = findByNick(nick);
+    if (!u || u.pinHash !== hashPin(u.salt, pin)) return [401, { ok: false, error: 'bad_login' }];
+    u.seen = now();
+    var token = newSession(u.id);
+    save();
+    return [200, { ok: true, token: token, user: userPublic(u), state: userState(u) }];
+  }
+
+  function apiMe(headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    return [200, { ok: true, user: userPublic(u), state: userState(u) }];
+  }
+
+  function apiSave(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    body = body || {};
+    var touched = false;
+    if (body.settings !== undefined && body.settings !== null) { u.settings = body.settings; touched = true; }
+    if (body.best !== undefined && body.best !== null) {
+      if (tooBig(body.best)) return [413, { ok: false, error: 'too_large' }];
+      u.best = body.best; touched = true;
+    }
+    if (body.progress !== undefined && body.progress !== null) {
+      if (tooBig(body.progress)) return [413, { ok: false, error: 'too_large' }];
+      u.progress = body.progress; touched = true;
+      var p = (body.progress && typeof body.progress === 'object') ? body.progress : {};
+      if (typeof p.gems === 'number' && isFinite(p.gems)) u.gems = Math.max(0, Math.min(Math.round(p.gems), 10000000));
+      if (typeof p.rp === 'number' && isFinite(p.rp)) u.rp = Math.max(0, Math.min(Math.round(p.rp), 1000000));
+    }
+    u.seen = now();
+    if (touched) save();
+    return [200, { ok: true, user: userPublic(u) }];
+  }
+
+  function apiScore(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    body = body || {};
+    var value = Math.round(Number(body.score) || 0);
+    value = Math.max(0, Math.min(value, 10000000));
+    u.scores.push({
+      song: String(body.song || '').slice(0, 60),
+      title: String(body.title || '').slice(0, 80),
+      note: String(body.note || '').slice(0, 10),
+      diff: String(body.diff || '').slice(0, 12),
+      score: value,
+      combo: Math.round(Number(body.combo) || 0),
+      acc: round1(Number(body.acc) || 0),
+      grade: String(body.grade || 'F').slice(0, 4),
+      mode: String(body.mode || 'solo').slice(0, 12),
+      at: now()
+    });
+    if (u.scores.length > 600) u.scores = u.scores.slice(-600);
+    u.plays += 1;
+    u.seen = now();
+    save();
+    return [200, { ok: true }];
+  }
+
+  function apiLeaderboard(q) {
+    var by = queryParam(q, 'by') === 'score' ? 'score' : 'rp';
+    var rows = [];
+    RIVALS.forEach(function (r) {
+      if (by === 'score' && !r.best) return;
+      rows.push({
+        id: r.id, nickname: r.name, rp: r.rp, tier: tierOf(r.rp),
+        score: r.best, games: by === 'score' ? Math.round(r.games * 0.9) : r.games, song: ''
+      });
+    });
+    db.users.forEach(function (u) {
+      var best = bestScore(u);
+      if (by === 'score' && !best) return;
+      rows.push({
+        id: u.id, nickname: u.nickname, rp: u.rp, tier: tierOf(u.rp),
+        score: best, games: by === 'score' ? u.scores.length : u.plays, song: ''
+      });
+    });
+    rows.sort(function (a, b) {
+      if (by === 'score') return (b.score - a.score) || (b.games - a.games);
+      return (b.rp - a.rp) || (b.games - a.games);
+    });
+    return [200, { ok: true, rows: rows.slice(0, 25) }];
+  }
+
+  function apiSongLeaderboard(rawKey) {
+    var key = String(rawKey || '');
+    var rows = [];
+    db.users.forEach(function (u) {
+      var b = bestOnSong(u, key);
+      if (!b) return;
+      rows.push({
+        nickname: u.nickname, score: b.score, acc: round1(b.acc), grade: b.grade,
+        diff: b.diff, note: b.note, combo: b.combo, at: b.at, mine: true
+      });
+    });
+    RIVALS.forEach(function (r) { rows.push(rivalSong(r, key)); });
+    rows.sort(function (a, b) { return (b.score - a.score) || (a.at - b.at); });
+    var info = songInfo(key);
+    var title = info ? info.title : '';
+    if (!title) {
+      for (var i = 0; i < db.users.length && !title; i++) {
+        var arr = db.users[i].scores || [];
+        for (var j = 0; j < arr.length; j++) if (arr[j].song === key && arr[j].title) { title = arr[j].title; break; }
+      }
+    }
+    return [200, { ok: true, song: key, title: title, total: rows.length, rows: rows.slice(0, 25) }];
+  }
+
+  /* --------------------------------------------------------- shared songs */
+  function sharedSong(rec, uid) {
+    return {
+      id: rec.id, title: rec.title, style: rec.style, bpm: rec.bpm, bars: rec.bars,
+      seed: rec.seed, lyrics: rec.lyrics || '', dur: rec.dur, by: rec.nickname,
+      mine: rec.userId != null && rec.userId === uid
+    };
+  }
+  function apiCustomSongsList(headers) {
+    var u = sessionUser(headers);
+    var uid = u ? u.id : null;
+    var list = db.custom.slice().sort(function (a, b) { return b.id - a.id; }).slice(0, 40);
+    return [200, { ok: true, songs: list.map(function (r) { return sharedSong(r, uid); }) }];
+  }
+  function apiCustomSongsAdd(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    body = body || {};
+    var title = String(body.title || '').trim().slice(0, 40);
+    var style = String(body.style || '').trim().toLowerCase();
+    var seed = String(body.seed || '').trim();
+    var lyrics = String(body.lyrics || '').slice(0, 2000);
+    if (!title) return [400, { ok: false, error: 'bad_title' }];
+    if (STYLES.indexOf(style) < 0) return [400, { ok: false, error: 'bad_style' }];
+    if (!/^[A-Za-z0-9_\-]{4,40}$/.test(seed)) return [400, { ok: false, error: 'bad_seed' }];
+    var bpm = Number(body.bpm) || 120;
+    var bars = parseInt(body.bars, 10) || 16;
+    var dur = Number(body.dur) || 0;
+    bpm = Math.max(50, Math.min(bpm, 200));
+    bars = Math.max(4, Math.min(bars, 64));
+    dur = Math.max(4, Math.min(dur, 300));
+    var rec = {
+      id: db.nextSongId++, userId: u.id, nickname: u.nickname, title: title, style: style,
+      bpm: bpm, bars: bars, seed: seed, lyrics: lyrics, dur: dur, at: now()
+    };
+    db.custom.push(rec);
+    if (db.custom.length > 400) db.custom = db.custom.slice(-400);
+    save();
+    return [200, { ok: true, song: sharedSong(rec, u.id) }];
+  }
+  function apiCustomSongsDelete(id, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    db.custom = db.custom.filter(function (r) { return !(r.id === id && r.userId === u.id); });
+    save();
+    return [200, { ok: true }];
+  }
+
+  /* ----------------------------------------------------------------- rooms */
+  function purgeRooms() {
+    var cut = now() - ROOM_TTL;
+    var before = db.rooms.length;
+    db.rooms = db.rooms.filter(function (r) { return r.updated >= cut; });
+    return db.rooms.length !== before;
+  }
+  function findRoom(code) {
+    code = String(code || '').toUpperCase();
+    for (var i = 0; i < db.rooms.length; i++) if (db.rooms[i].code === code) return db.rooms[i];
+    return null;
+  }
+  function newRoomCode() {
+    for (var tries = 0; tries < 60; tries++) {
+      var code = '';
+      for (var i = 0; i < 6; i++) code += ROOM_CHARS.charAt(Math.floor(Math.random() * ROOM_CHARS.length));
+      if (!findRoom(code)) return code;
+    }
+    return 'ROOM' + String(now()).slice(-2);
+  }
+  function roomMember(uid) {
+    return { userId: uid, nickname: '', team: 0, score: 0, acc: 0, combo: 0, bot: false, ready: true, finished: false, seen: now() };
+  }
+  function roomPayload(room, uid) {
+    var members = room.members.slice().sort(function (a, b) {
+      var ab = a.bot ? 1 : 0, bb = b.bot ? 1 : 0;
+      if (ab !== bb) return ab - bb;
+      if (a.team !== b.team) return a.team - b.team;
+      return a.nickname < b.nickname ? -1 : a.nickname > b.nickname ? 1 : 0;
+    }).map(function (m) {
+      return {
+        nickname: m.nickname, team: m.team, score: m.score, acc: m.acc, combo: m.combo,
+        bot: !!m.bot, ready: !!m.ready,
+        me: m.userId != null && m.userId === uid,
+        host: m.userId != null && m.userId === room.hostId
+      };
+    });
+    var a = 0, b = 0;
+    members.forEach(function (m) { if (m.team === 0) a += m.score || 0; else b += m.score || 0; });
+    return {
+      code: room.code, mode: room.mode, song: room.song || '', diff: room.diff || 'normal',
+      note: room.note || 'melody', status: room.status, host: room.hostId === uid,
+      members: members, cap: CAP[room.mode] || 2, teamScore: [a, b], teamTotal: a + b
+    };
+  }
+  function humanCount(room) {
+    var n = 0;
+    room.members.forEach(function (m) { if (!m.bot) n++; });
+    return n;
+  }
+
+  function apiRoomCreate(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    if (purgeRooms()) save();
+    var mode = (body && CAP[body.mode]) ? body.mode : 'friendly';
+    var room = {
+      code: newRoomCode(), hostId: u.id, mode: mode, song: '', diff: 'normal', note: 'melody',
+      status: 'idle', created: now(), updated: now(), members: []
+    };
+    var m = roomMember(u.id);
+    m.nickname = u.nickname;
+    room.members.push(m);
+    db.rooms.push(room);
+    save();
+    return [200, { ok: true, room: roomPayload(room, u.id) }];
+  }
+
+  function apiRoomJoin(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    if (purgeRooms()) save();
+    var room = findRoom(body && body.code);
+    if (!room) return [404, { ok: false, error: 'no_room' }];
+    var mine = null;
+    room.members.forEach(function (m) { if (!m.bot && m.userId === u.id) mine = m; });
+    if (!mine) {
+      if (room.members.length >= (CAP[room.mode] || 2)) return [409, { ok: false, error: 'full' }];
+      var m = roomMember(u.id);
+      m.nickname = u.nickname;
+      m.team = room.members.length % 2;
+      room.members.push(m);
+      room.updated = now();
+      save();
+    }
+    return [200, { ok: true, room: roomPayload(room, u.id) }];
+  }
+
+  function apiRoomState(code, headers) {
+    var u = sessionUser(headers);
+    if (purgeRooms()) save();
+    var room = findRoom(code);
+    if (!room) return [404, { ok: false, error: 'no_room' }];
+    return [200, { ok: true, room: roomPayload(room, u ? u.id : null) }];
+  }
+
+  function hostCheck(room, u) {
+    if (!room) return [404, { ok: false, error: 'no_room' }];
+    if (room.hostId !== u.id) return [403, { ok: false, error: 'not_host' }];
+    return null;
+  }
+
+  function apiRoomSelect(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var room = findRoom(body && body.code);
+    var err = hostCheck(room, u);
+    if (err) return err;
+    var diff = ['easy', 'normal', 'difficult', 'crazy'].indexOf(body.diff) >= 0 ? body.diff : 'normal';
+    var note = ['melody', 'lyric'].indexOf(body.note) >= 0 ? body.note : 'melody';
+    room.song = String(body.song || '').slice(0, 60);
+    room.diff = diff;
+    room.note = note;
+    room.status = 'idle';
+    room.updated = now();
+    room.members.forEach(function (m) { m.score = 0; m.acc = 0; m.combo = 0; m.finished = false; });
+    save();
+    return [200, { ok: true, room: roomPayload(room, u.id) }];
+  }
+
+  function apiRoomBots(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var room = findRoom(body && body.code);
+    var err = hostCheck(room, u);
+    if (err) return err;
+    var cap = CAP[room.mode] || 2;
+    var i = 0;
+    while (room.members.length < cap && i < BOT_NAMES.length) {
+      var nm = BOT_NAMES[i] + '봇';
+      var taken = false;
+      room.members.forEach(function (m) { if (m.nickname === nm) taken = true; });
+      if (!taken) {
+        var bm = roomMember(null);
+        bm.nickname = nm;
+        bm.team = room.members.length % 2;
+        bm.bot = true;
+        bm.ready = true;
+        room.members.push(bm);
+      }
+      i++;
+    }
+    room.updated = now();
+    save();
+    return [200, { ok: true, room: roomPayload(room, u.id) }];
+  }
+
+  function apiRoomStart(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var room = findRoom(body && body.code);
+    var err = hostCheck(room, u);
+    if (err) return err;
+    if (!room.song) return [400, { ok: false, error: 'no_song' }];
+    room.status = 'playing';
+    room.updated = now();
+    room.members.forEach(function (m) {
+      if (!m.bot) { m.score = 0; m.acc = 0; m.combo = 0; m.finished = false; return; }
+      /* a bot's result is fixed by room code + its name, so a replay of the
+         same room gives the same rivals a fair, repeatable score */
+      var rng = mulberry32(fnv(room.code + '|' + m.nickname));
+      m.score = Math.round(120000 * (0.45 + rng() * 0.5));
+      m.acc = round1(80 + rng() * 19);
+      m.combo = Math.round(40 + rng() * 120);
+      m.finished = true;
+    });
+    save();
+    return [200, { ok: true, room: roomPayload(room, u.id) }];
+  }
+
+  function apiRoomScore(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var room = findRoom(body && body.code);
+    if (!room) return [404, { ok: false, error: 'no_room' }];
+    room.members.forEach(function (m) {
+      if (m.bot || m.userId !== u.id) return;
+      m.score = Math.max(0, Math.round(Number(body.score) || 0));
+      m.acc = round1(Number(body.acc) || 0);
+      m.combo = Math.max(0, Math.round(Number(body.combo) || 0));
+      m.finished = true;
+      m.seen = now();
+    });
+    room.updated = now();
+    var pending = 0;
+    room.members.forEach(function (m) { if (!m.bot && !m.finished) pending++; });
+    if (!pending) room.status = 'done';
+    save();
+    return [200, { ok: true, room: roomPayload(room, u.id) }];
+  }
+
+  function apiRoomLeave(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var room = findRoom(body && body.code);
+    if (!room) return [200, { ok: true }];
+    room.members = room.members.filter(function (m) { return m.bot || m.userId !== u.id; });
+    var humans = room.members.filter(function (m) { return !m.bot; });
+    if (!humans.length) {
+      db.rooms = db.rooms.filter(function (r) { return r !== room; });
+    } else {
+      if (room.hostId === u.id) {
+        humans.sort(function (a, b) { return (a.seen || 0) - (b.seen || 0); });
+        room.hostId = humans[0].userId;
+      }
+      room.updated = now();
+    }
+    save();
+    return [200, { ok: true }];
+  }
+
+  /* ------------------------------------------------------------- routing -- */
+  function handle(method, path, body, headers) {
+    var q = '';
+    var qi = path.indexOf('?');
+    if (qi >= 0) { q = path.slice(qi + 1); path = path.slice(0, qi); }
+
+    if (path === 'load') return apiLoad();
+    if (path === 'register' && method === 'POST') return apiRegister(body);
+    if (path === 'login' && method === 'POST') return apiLogin(body);
+    if (path === 'logout') {
+      var t = headerVal(headers, 'x-session');
+      if (t && db.sessions[t] != null) { delete db.sessions[t]; save(); }
+      return [200, { ok: true }];
+    }
+    if (path === 'me') return apiMe(headers);
+    if (path === 'save' && method === 'POST') return apiSave(body, headers);
+    if (path === 'score' && method === 'POST') return apiScore(body, headers);
+    if (path === 'leaderboard') return apiLeaderboard(q);
+    if (path.indexOf('song_leaderboard/') === 0) {
+      return apiSongLeaderboard(decodeURIComponent(path.slice('song_leaderboard/'.length)));
+    }
+    if (path === 'custom_songs') {
+      if (method === 'POST') return apiCustomSongsAdd(body, headers);
+      return apiCustomSongsList(headers);
+    }
+    if (path.indexOf('custom_songs/') === 0) {
+      var sid = parseInt(path.slice('custom_songs/'.length), 10);
+      if (method === 'DELETE') return apiCustomSongsDelete(sid, headers);
+      return [405, { ok: false, error: 'method' }];
+    }
+    if (path === 'room/create' && method === 'POST') return apiRoomCreate(body, headers);
+    if (path === 'room/join' && method === 'POST') return apiRoomJoin(body, headers);
+    if (path === 'room/select_song' && method === 'POST') return apiRoomSelect(body, headers);
+    if (path === 'room/bots' && method === 'POST') return apiRoomBots(body, headers);
+    if (path === 'room/start' && method === 'POST') return apiRoomStart(body, headers);
+    if (path === 'room/score' && method === 'POST') return apiRoomScore(body, headers);
+    if (path === 'room/leave' && method === 'POST') return apiRoomLeave(body, headers);
+    if (path.indexOf('room/') === 0) return apiRoomState(path.slice('room/'.length), headers);
+    if (path === 'redeem') {
+      /* coupon and admin codes are a server feature - there is nothing to
+         check against on a phone that is not online */
+      return [200, { ok: false, error: 'offline', message: '오프라인 앱에서는 코드를 등록할 수 없어요' }];
+    }
+    if (path.indexOf('admin/') === 0) return [403, { ok: false, error: 'offline' }];
+    if (path === 'health') return [200, { ok: true, offline: true }];
+    return [404, { ok: false, error: 'not_found' }];
+  }
+
+  function respond(status, obj) {
+    var text = JSON.stringify(obj);
+    if (typeof window.Response === 'function') {
+      try {
+        return new window.Response(text, {
+          status: status,
+          headers: { 'Content-Type': 'application/json; charset=utf-8' }
+        });
+      } catch (e) { /* fall through to the plain shim */ }
+    }
+    return {
+      ok: status >= 200 && status < 300,
+      status: status,
+      json: function () { return Promise.resolve(obj); },
+      text: function () { return Promise.resolve(text); }
+    };
+  }
+
+  function apiPath(url) {
+    url = String(url || '');
+    if (/^api\//.test(url)) return url.slice(4);
+    if (/^\.\/api\//.test(url)) return url.slice(6);
+    var i = url.indexOf('/api/');
+    if (i >= 0) return url.slice(i + 5);
+    return null;
+  }
+
+  /* Install the fetch stand-in.  Only `api/...` calls are answered here; any
+     other URL (audio files, charts, images) is left to the browser. */
+  window.fetch = function (input, init) {
+    var url = (typeof input === 'string') ? input : ((input && input.url) || '');
+    var path = apiPath(url);
+    if (path === null) {
+      if (nativeFetch) return nativeFetch(input, init);
+      return Promise.reject(new Error('offline: ' + url));
+    }
+    var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    var headers = (init && init.headers) || (input && input.headers) || null;
+    var body = null;
+    if (init && typeof init.body === 'string' && init.body) {
+      try { body = JSON.parse(init.body); } catch (e) { body = null; }
+    }
+    var out;
+    try {
+      out = handle(method, path, body, headers);
+    } catch (e) {
+      out = [500, { ok: false, error: 'internal', message: String((e && e.message) || e) }];
+    }
+    return Promise.resolve(respond(out[0], out[1]));
+  };
+
+  /* A player should come back to their own profile when they reopen the app,
+     so the account token the hub keeps in sessionStorage is remembered here
+     and restored on the next launch.  Logging out removes it. */
+  function remember(token) {
+    try {
+      if (!LS) return;
+      if (token) LS.setItem(TOKEN_KEY, token);
+      else LS.removeItem(TOKEN_KEY);
+    } catch (e) {}
+  }
+  try {
+    if (SS) {
+      if (!SS.getItem('rhythm.token') && LS) {
+        var savedTok = LS.getItem(TOKEN_KEY);
+        if (savedTok && db.sessions[savedTok] != null) SS.setItem('rhythm.token', savedTok);
+      }
+      var rawSet = SS.setItem.bind(SS);
+      var rawRemove = SS.removeItem.bind(SS);
+      SS.setItem = function (k, v) {
+        if (k === 'rhythm.token') remember(v || '');
+        return rawSet(k, v);
+      };
+      SS.removeItem = function (k) {
+        if (k === 'rhythm.token') remember('');
+        return rawRemove(k);
+      };
+    }
+  } catch (e2) {}
+
+  load();
+
+  /* small hook so other scripts (and the test harness) can look at the local
+     account file without digging through localStorage */
+  window.RhythmOffline = {
+    version: '6.0',
+    db: function () { return db; },
+    reset: function () {
+      db = null;
+      try { if (LS) LS.removeItem(DB_KEY); } catch (e) {}
+      try { if (SS) SS.removeItem('rhythm.token'); } catch (e) {}
+      load();
+      return true;
+    }
+  };
+})();
