@@ -581,10 +581,12 @@
     R.variant = opts.variant || 'uniform';
     R.awake = !!opts.awake;
     R.bpm = opts.bpm || R.bpm || 120;
-    R.L = landmarks(id);
     if (!R.ctx) return;
-    resize();
     var needBuild = !R.parts || R.charId !== id || R.builtVariant !== R.variant;
+    /* a fresh mount keeps the already-scaled landmarks of the loaded art; only a
+       new character falls back to the 256 px table until its image arrives */
+    if (needBuild || !R.L) R.L = landmarks(id);
+    resize();
     if (needBuild) {
       R.charId = id;
       R.builtVariant = R.variant;
