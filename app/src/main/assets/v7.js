@@ -2820,7 +2820,13 @@
     return THEMES.filter(function (x) { return x.id === t.id; })[0] || null;
   }
   function currentTheme() {
-    if (themeState === undefined) themeState = savedTheme();
+    if (themeState === undefined) {
+      /* the engine (and so the account's progress) may not exist yet at boot:
+         answer null for now but do not cache it, or the saved theme would be
+         forgotten for the whole session */
+      if (!prog()) return null;
+      themeState = savedTheme();
+    }
     return themeState;
   }
   function colorA(hex, a) {
@@ -3193,6 +3199,7 @@
     else { p.theme = { id: choice.id, at: Date.now() }; }
     themeState = undefined;
     save();
+    try { if (window.RhythmSync && window.RhythmSync.flush) window.RhythmSync.flush(true); } catch (e) {}
     startThemeBg();
   }
 
@@ -3375,6 +3382,8 @@
     try { if (window.__rhythm.renderBossGrid) window.__rhythm.renderBossGrid(); } catch (e) {}
     try { if (window.__rhythm.renderSongList) window.__rhythm.renderSongList(); } catch (e) {}
     var v = p7();
+    themeState = undefined;
+    startThemeBg();
     if (v && v.admin) { paintInfinity(); }
     if (v) checkHome();
     return true;
