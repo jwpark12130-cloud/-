@@ -244,40 +244,53 @@
   }
 
   function face(c, v) {
-    var eye = 'url(#eye' + v.uid + ')';
+    var eye = 'url(#iris' + v.uid + ')';
     var lash = '#241d2b';
     var male = c.gender === 'm';
     var es = c.eyeStyle || (male ? 'sharp' : 'round');
-    var rx = male ? 12.6 : 14.4;
-    var ry = male ? 9.6 : (es === 'sharp' ? 15.2 : 16);
-    var outer = es === 'sharp' ? 2.6 : es === 'cat' ? 3.6 : es === 'droop' ? -2.4 : 0.4;
+    var rx = male ? 13.4 : 15.6;
+    var ry = male ? 10 : (es === 'sharp' ? 15.6 : 16.8);
+    var outer = es === 'sharp' ? 2.8 : es === 'cat' ? 4.2 : es === 'droop' ? -2.6 : 0.6;
     function anEye(cx, dir) {
       var rot = (male ? 1.6 : outer) * dir;
       return '<g transform="translate(' + cx + ' 118) rotate(' + rot + ')">' +
-        '<ellipse cx="0" cy="1.5" rx="' + (rx + 1.1) + '" ry="' + (ry + 1.2) + '" fill="#fff"/>' +
-        '<ellipse cx="0" cy="2.4" rx="' + rx + '" ry="' + ry + '" fill="' + eye + '"/>' +
-        '<ellipse cx="0" cy="2.4" rx="' + (male ? 5.4 : 7) + '" ry="' + (male ? 6.2 : 9.4) + '" fill="#171128"/>' +
-        '<circle cx="-' + (male ? 2.6 : 3.6) + '" cy="-2.2" r="' + (male ? 2.8 : 4.3) + '" fill="#fff" opacity=".96"/>' +
-        '<circle cx="3.6" cy="6.4" r="' + (male ? 1.5 : 2.1) + '" fill="#fff" opacity=".55"/>' +
-        '<path d="M-' + (rx + 1.4) + ' -1.5 q' + (rx * 0.55) + ' -' + (male ? 8.5 : 13) + ' ' + (rx + 1.6) + ' -3.5" fill="none" stroke="' + lash + '" stroke-width="' + (male ? 4.2 : 3.6) + '" stroke-linecap="round"/>' +
-        (male ? '' : '<path d="M-' + (rx - 0.5) + ' 12 q' + (rx * 0.6) + ' 5 ' + (rx - 2) + ' 3.6" fill="none" stroke="' + lash + '" stroke-width="1.6" opacity=".55"/>') +
+        '<ellipse cx="0" cy="1.5" rx="' + (rx + 1.2) + '" ry="' + (ry + 1.3) + '" fill="#fffdfa" stroke="' + lash + '" stroke-width="1.5"/>' +
+        '<ellipse cx="0" cy="2.6" rx="' + rx + '" ry="' + ry + '" fill="' + eye + '"/>' +
+        '<ellipse cx="0" cy="2.6" rx="' + rx + '" ry="' + ry + '" fill="none" stroke="' + c.eye + '" stroke-width="1.3" opacity=".8"/>' +
+        '<ellipse cx="0" cy="3.2" rx="' + (male ? 5.2 : 6.6) + '" ry="' + (male ? 6.4 : 9.8) + '" fill="#120c22"/>' +
+        '<ellipse cx="0" cy="' + (male ? 6.6 : 8.6) + '" rx="' + (rx - 1.4) + '" ry="' + (male ? 2.4 : 3.2) + '" fill="' + c.eye + '" opacity=".55"/>' +
+        '<circle cx="-' + (male ? 3 : 4.2) + '" cy="-2.6" r="' + (male ? 3.2 : 4.8) + '" fill="#fff"/>' +
+        '<circle cx="' + (male ? 4 : 5.2) + '" cy="-4.6" r="' + (male ? 1.3 : 1.9) + '" fill="#fff" opacity=".92"/>' +
+        '<circle cx="' + (male ? 2.6 : 3.4) + '" cy="' + (male ? 6.2 : 7.8) + '" r="' + (male ? 1.2 : 1.7) + '" fill="#fff" opacity=".55"/>' +
+        (male ? '' : '<path d="M-2 9.8 q3 2.4 7 1.2" stroke="#fff" stroke-width="1.3" opacity=".6" fill="none"/>') +
+        '<path d="M-' + (rx + 1.6) + ' 0.6 q' + (rx * 0.5) + ' -' + (male ? 9.8 : 14) + ' ' + (rx + 2.2) + ' -3.8 q-' + (rx * 0.5) + ' ' + (male ? 5.6 : 8.6) + ' -' + (rx + 1.8) + ' 5.6 z" fill="' + lash + '"/>' +
+        '<path d="M-' + (rx + 2.6) + ' -3.6 q-2.8 -1.6 -4.6 -4.4" stroke="' + lash + '" stroke-width="2.1" stroke-linecap="round" fill="none"/>' +
+        '<path d="M-' + (rx - 1) + ' -' + (ry * 0.55) + ' q' + (rx * 0.6) + ' -5 ' + (rx - 1) + ' -2.6" stroke="' + lash + '" stroke-width="1.2" opacity=".33" fill="none"/>' +
+        '<path d="M-' + (rx - 1.4) + ' ' + (ry * 0.78) + ' q' + (rx * 0.55) + ' 4.4 ' + (rx - 2) + ' 2.4" stroke="' + lash + '" stroke-width="1.3" opacity=".55" fill="none"/>' +
+        (male ? '' : '<path d="M' + (rx - 2) + ' -' + (ry * 0.22) + ' l3.6 -2.6" stroke="' + lash + '" stroke-width="1.8" stroke-linecap="round"/>') +
         '</g>';
     }
-    var browY = male ? 95 : 97;
-    var browW = male ? 4.6 : 2.7;
-    var browTilt = male ? 5 : 3;
-    var mouth = '<path d="M92 148 q8 8 16 0" fill="none" stroke="#b4525c" stroke-width="2.6" stroke-linecap="round"/>';
+    var browY = male ? 94 : 96;
+    var browW = male ? 4.8 : 3;
+    var browTilt = male ? 5.4 : 3.4;
+    var mouth = '<path d="M92 148 q8 8 16 0" fill="none" stroke="#b4525c" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="M96 151 q4 2.4 8 0" fill="none" stroke="#fff" stroke-width="1" opacity=".35" stroke-linecap="round"/>';
     if (c.mouth === 'flat') mouth = '<path d="M92 149 q8 3 16 -1" fill="none" stroke="#b4525c" stroke-width="2.4" stroke-linecap="round"/>';
     if (c.mouth === 'smirk') mouth = '<path d="M91 147 q9 7 18 -2" fill="none" stroke="#b4525c" stroke-width="2.6" stroke-linecap="round"/>';
-    return anEye(76, 1) + anEye(124, -1) +
-      '<path d="M58 ' + browY + ' q14 -' + browTilt + ' 27 1" fill="none" stroke="' + c.hair2 + '" stroke-width="' + browW + '" stroke-linecap="round"/>' +
-      '<path d="M115 ' + (browY + 1) + ' q13 -' + (browTilt + 2) + ' 27 -1" fill="none" stroke="' + c.hair2 + '" stroke-width="' + browW + '" stroke-linecap="round"/>' +
+    return anEye(74, 1) + anEye(126, -1) +
+      '<path d="M56 ' + browY + ' q15 -' + browTilt + ' 29 1" fill="none" stroke="' + c.hair2 + '" stroke-width="' + browW + '" stroke-linecap="round"/>' +
+      '<path d="M115 ' + (browY + 1) + ' q14 -' + (browTilt + 2) + ' 29 -1" fill="none" stroke="' + c.hair2 + '" stroke-width="' + browW + '" stroke-linecap="round"/>' +
       (male ? '' :
-        '<ellipse cx="66" cy="140" rx="10" ry="5" fill="#ff8fa8" opacity=".38"/>' +
-        '<ellipse cx="134" cy="140" rx="10" ry="5" fill="#ff8fa8" opacity=".38"/>') +
+        '<ellipse cx="64" cy="141" rx="11" ry="5.4" fill="#ff8fa8" opacity=".34"/>' +
+        '<ellipse cx="136" cy="141" rx="11" ry="5.4" fill="#ff8fa8" opacity=".34"/>' +
+        '<ellipse cx="62" cy="139" rx="5" ry="2.2" fill="#fff" opacity=".18"/>') +
       mouth +
-      '<path d="M100 128 q-3 5 1 6" fill="none" stroke="' + c.skin2 + '" stroke-width="2" stroke-linecap="round"/>' +
-      (male ? '<path d="M84 154 q16 6 32 0" fill="none" stroke="' + c.skin2 + '" stroke-width="1.6" opacity=".35"/>' : '');
+      '<path d="M100 127 q-3.4 6 1.4 7" fill="none" stroke="' + c.skin2 + '" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M96 134 q4 2 8 0" fill="none" stroke="#000" stroke-width="1.6" opacity=".10" stroke-linecap="round"/>' +
+      '<path d="M94 147 q6 5 12 0 q-3 7 -6 7 q-3 0 -6 -7 z" fill="#6b3530" opacity=".14"/>' +
+      '<path d="M124 94 q14 26 2 48 q-3 -24 -11 -37 z" fill="#6b3530" opacity=".2"/>' +
+      '<path d="M58 100 q-4 24 8 40 q-12 -10 -13 -26 q-1 -10 5 -14 z" fill="#ffffff" opacity=".10"/>' +
+      (male ? '<path d="M84 154 q16 6 32 0" fill="none" stroke="#6b3530" stroke-width="1.6" opacity=".22"/>' : '');
   }
 
   function outfit(c, variant, v) {
@@ -375,6 +388,38 @@
     }
   }
 
+  function hairDetail(c, v) {
+    var long = c.gender !== 'm';
+    return '<g fill="none" stroke="' + c.hair2 + '" stroke-linecap="round" opacity=".55">' +
+      '<path d="M66 70 q10 26 8 48" stroke-width="1.7"/>' +
+      '<path d="M86 60 q7 30 4 52" stroke-width="1.3"/>' +
+      '<path d="M112 58 q-6 32 -2 54" stroke-width="1.4"/>' +
+      '<path d="M134 70 q-10 26 -8 46" stroke-width="1.6"/>' +
+      (long ? '<path d="M58 110 q-4 34 2 62" stroke-width="1.5"/><path d="M142 110 q4 34 -2 62" stroke-width="1.5"/>' : '') +
+      '</g>' +
+      '<g fill="none" stroke="#ffffff" stroke-linecap="round" opacity=".3">' +
+      '<path d="M72 68 q24 -14 54 -6" stroke-width="4.6"/>' +
+      '<path d="M80 82 q16 -7 34 -4" stroke-width="2.2" opacity=".8"/>' +
+      '</g>' +
+      '<path d="M120 62 q28 24 24 66 q-6 -30 -26 -48 z" fill="#08040f" opacity=".18"/>' +
+      '<path d="M122 68 q22 32 15 72" fill="none" stroke="#08040f" stroke-width="12" opacity=".14" stroke-linecap="round"/>';
+  }
+
+  function outfitDetail(c, variant, v) {
+    var rim = 'url(#rim' + v.uid + ')';
+    var shadow = '<path d="M44 236 q6 -26 26 -38" fill="none" stroke="#0b0714" stroke-width="10" opacity=".16" stroke-linecap="round"/>' +
+      '<path d="M156 236 q-6 -26 -26 -38" fill="none" stroke="#0b0714" stroke-width="10" opacity=".16" stroke-linecap="round"/>';
+    var folds = '<g fill="none" stroke="#0b0714" stroke-width="1.3" opacity=".22" stroke-linecap="round">' +
+      '<path d="M82 210 q4 14 2 26"/><path d="M118 210 q-4 14 -2 26"/><path d="M100 214 v20"/></g>';
+    var rimL = '<path d="M40 232 q4 -30 24 -42" fill="none" stroke="' + rim + '" stroke-width="5" opacity=".8" stroke-linecap="round"/>' +
+      '<path d="M60 196 q12 -8 24 -10" fill="none" stroke="#fff" stroke-width="2.2" opacity=".35" stroke-linecap="round"/>' +
+      '<path d="M156 226 q-3 -22 -18 -36" fill="none" stroke="#fff" stroke-width="2.4" opacity=".22" stroke-linecap="round"/>';
+    var collarShadow = '<path d="M76 182 l24 26 l24 -26 q6 4 4 8 l-28 28 l-28 -28 q-2 -4 4 -8 z" fill="#000" opacity=".18"/>';
+    var sparkle = variant === 'hidden'
+      ? '<g fill="#fff" opacity=".85"><path d="M36 150 l2.6 7 l7 2.6 l-7 2.6 l-2.6 7 l-2.6 -7 l-7 -2.6 l7 -2.6 z"/></g>' : '';
+    return shadow + folds + rimL + collarShadow + sparkle;
+  }
+
   function svgChar(id, opts) {
     var c = CHAR_BY_ID[id];
     if (!c) return '';
@@ -402,27 +447,49 @@
       '<stop offset="0" stop-color="#fff3e9"/><stop offset="1" stop-color="' + c.skin + '"/></radialGradient>' +
       '<radialGradient id="aura' + uid + '" cx="0.5" cy="0.5" r="0.5">' +
       '<stop offset="0" stop-color="' + glow + '" stop-opacity="0.55"/><stop offset="1" stop-color="' + glow + '" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="iris' + uid + '" cx="0.42" cy="0.26" r="0.9">' +
+      '<stop offset="0" stop-color="#ffffff"/><stop offset="0.20" stop-color="' + c.eye + '"/>' +
+      '<stop offset="0.58" stop-color="' + c.eye + '"/><stop offset="0.86" stop-color="#1b1233"/>' +
+      '<stop offset="1" stop-color="#0d0a1b"/></radialGradient>' +
+      '<linearGradient id="rim' + uid + '" x1="0" y1="0" x2="1" y2="0.35">' +
+      '<stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/>' +
+      '<stop offset="0.42" stop-color="#ffffff" stop-opacity="0.12"/>' +
+      '<stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="cel' + uid + '" x1="0" y1="0" x2="0.8" y2="1">' +
+      '<stop offset="0" stop-color="#1a1024" stop-opacity="0.42"/>' +
+      '<stop offset="0.55" stop-color="#1a1024" stop-opacity="0.05"/>' +
+      '<stop offset="1" stop-color="#ffffff" stop-opacity="0.10"/></linearGradient>' +
       '</defs>' +
       '<ellipse cx="100" cy="140" rx="92" ry="104" fill="url(#aura' + uid + ')" opacity="' + (variant === 'hidden' ? '.85' : '.5') + '"/>' +
       aura(c, v) +
+      '<ellipse cx="104" cy="240" rx="60" ry="11" fill="#05060c" opacity=".5"/>' +
       '<g transform="rotate(' + tilt + ' 100 160)">' +
       '<g class="v7-body">' +
-      hairBack(c, v) +
+      '<g stroke="#1c1428" stroke-width="1.15" stroke-opacity=".5" stroke-linejoin="round">' + hairBack(c, v) + '</g>' +
+      '<path d="M118 62 q30 24 24 62 q-8 -26 -30 -44 z" fill="#140c22" opacity=".22"/>' +
+      '<ellipse cx="100" cy="112" rx="46" ry="50" fill="url(#skin' + uid + ')" stroke="#2a1c34" stroke-width="1.1" stroke-opacity=".35"/>' +
+      '<path d="M88 152 q12 12 24 0 v6 q-12 12 -24 0 z" fill="#000" opacity=".2"/>' +
       '<path d="M90 150 h20 v34 h-20 z" fill="' + c.skin2 + '"/>' +
-      '<path d="M88 152 q12 10 24 0 v-6 h-24 z" fill="' + c.skin2 + '" opacity=".7"/>' +
-      '<ellipse cx="100" cy="112" rx="46" ry="50" fill="url(#skin' + uid + ')"/>' +
-      '<ellipse cx="55" cy="120" rx="6" ry="9" fill="' + c.skin + '"/>' +
-      '<ellipse cx="145" cy="120" rx="6" ry="9" fill="' + c.skin + '"/>' +
+      '<path d="M56 104 q-4 32 12 48 q-16 -8 -19 -26 q-3 -16 7 -22 z" fill="url(#cel' + uid + ')" opacity=".55"/>' +
+      '<ellipse cx="55" cy="120" rx="6" ry="9" fill="' + c.skin + '" stroke="#2a1c34" stroke-width="1" stroke-opacity=".4"/>' +
+      '<ellipse cx="145" cy="120" rx="6" ry="9" fill="' + c.skin + '" stroke="#2a1c34" stroke-width="1" stroke-opacity=".4"/>' +
       face(c, v) +
-      hairFront(c, v) +
-      '<path d="M57 96 q-7 ' + (c.gender === 'm' ? 26 : 52) + ' 3 ' + (c.gender === 'm' ? 34 : 66) + ' q7 -8 5 -' + (c.gender === 'm' ? 26 : 46) + ' z" fill="url(#hair' + v.uid + ')"/>' +
-      '<path d="M143 96 q7 ' + (c.gender === 'm' ? 26 : 52) + ' -3 ' + (c.gender === 'm' ? 34 : 66) + ' q-7 -8 -5 -' + (c.gender === 'm' ? 26 : 46) + ' z" fill="url(#hair' + v.uid + ')"/>' +
-      '<path d="M70 74 q30 -16 60 -4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".13"/>' +
+      '<g stroke="#1c1428" stroke-width="1.2" stroke-opacity=".5" stroke-linejoin="round">' + hairFront(c, v) + '</g>' +
+      '<path d="M57 96 q-7 ' + (c.gender === 'm' ? 26 : 52) + ' 3 ' + (c.gender === 'm' ? 34 : 66) + ' q7 -8 5 -' + (c.gender === 'm' ? 26 : 46) + ' z" fill="url(#hair' + v.uid + ')" stroke="#1c1428" stroke-width="1.1" stroke-opacity=".45"/>' +
+      '<path d="M143 96 q7 ' + (c.gender === 'm' ? 26 : 52) + ' -3 ' + (c.gender === 'm' ? 34 : 66) + ' q-7 -8 -5 -' + (c.gender === 'm' ? 26 : 46) + ' z" fill="url(#hair' + v.uid + ')" stroke="#1c1428" stroke-width="1.1" stroke-opacity=".45"/>' +
+      '<path d="M118 70 q26 30 18 78" fill="none" stroke="#0d0818" stroke-width="12" opacity=".16" stroke-linecap="round"/>' +
+      hairDetail(c, v) +
+      '<path d="M60 78 q-13 24 -9 52" fill="none" stroke="url(#rim' + uid + ')" stroke-width="6" stroke-linecap="round" opacity=".85"/>' +
       accessory(c, v) +
       outfit(c, variant, v) +
+      outfitDetail(c, variant, v) +
       '</g>' +
-      '<g class="v7-arm v7-arm-l"><path d="M52 188 q-14 22 -9 44 q5 5 11 1 q-1 -20 8 -36 z" fill="' + (variant === 'hanbok' ? c.c1 : c.jacket2) + '" stroke="rgba(255,255,255,.18)" stroke-width="1"/><circle cx="50" cy="236" r="5.4" fill="' + c.skin + '"/></g>' +
-      '<g class="v7-arm v7-arm-r"><path d="M148 188 q14 22 9 44 q-5 5 -11 1 q1 -20 -8 -36 z" fill="' + (variant === 'hanbok' ? c.c2 : c.jacket2) + '" stroke="rgba(255,255,255,.18)" stroke-width="1"/><circle cx="150" cy="236" r="5.4" fill="' + c.skin + '"/></g>' +
+      '<g class="v7-arm v7-arm-l"><path d="M52 188 q-14 22 -9 44 q5 5 11 1 q-1 -20 8 -36 z" fill="' + (variant === 'hanbok' ? c.c1 : c.jacket2) + '" stroke="#1c1428" stroke-width="1.1" stroke-opacity=".45"/><path d="M50 196 q-8 16 -6 30" fill="none" stroke="url(#rim' + uid + ')" stroke-width="3" opacity=".7"/><circle cx="50" cy="236" r="5.4" fill="' + c.skin + '" stroke="#2a1c34" stroke-width=".9" stroke-opacity=".4"/></g>' +
+      '<g class="v7-arm v7-arm-r"><path d="M148 188 q14 22 9 44 q-5 5 -11 1 q1 -20 -8 -36 z" fill="' + (variant === 'hanbok' ? c.c2 : c.jacket2) + '" stroke="#1c1428" stroke-width="1.1" stroke-opacity=".45"/><path d="M150 196 q8 16 6 30" fill="none" stroke="#fff" stroke-width="2.4" opacity=".28"/><circle cx="150" cy="236" r="5.4" fill="' + c.skin + '" stroke="#2a1c34" stroke-width=".9" stroke-opacity=".4"/>' +
+        '<g class="v7-mic" transform="rotate(-18 150 236)"><rect x="146.5" y="208" width="7" height="24" rx="3.5" fill="#2b3046" stroke="#0f1220" stroke-width="1"/>' +
+        '<circle cx="150" cy="206" r="7.5" fill="' + c.c1 + '" stroke="#0f1220" stroke-width="1.2"/>' +
+        '<circle cx="147.6" cy="203.4" r="2.2" fill="#fff" opacity=".85"/>' +
+        '<path d="M143 216 h14" stroke="#0f1220" stroke-width="1" opacity=".5"/></g></g>' +
       (variant === 'hidden' ? '<g opacity=".9"><path d="M100 42 l4 9 l10 1 l-7 7 l2 10 l-9 -5 l-9 5 l2 -10 l-7 -7 l10 -1 z" fill="#fff" stroke="#ffe066" stroke-width="1"/></g>' : '') +
       '</g></svg>';
     return svg;
@@ -555,7 +622,7 @@
     /* character gallery */
     html += '<div id="modalChars" class="modal v7modal"><div class="sheet wide">' +
       '<h3>🧑‍🎤 캐릭터 <span class="v7count" id="charCount">0/10</span></h3>' +
-      '<p class="sub">보유 캐릭터를 장착하면 플레이 중 <b>전용 타격 이펙트</b>와 <b>고유 능력</b>이 켜져요. 카드를 눌러 강화·각성하세요.</p>' +
+      '<p class="sub">보유 캐릭터를 장착하면 <b>고유 능력</b>이 켜지고, <b>✦각성</b>하면 노트를 칠 때마다 그 캐릭터만의 <b>전용 타격 이펙트</b>까지 터져요. 카드를 눌러 강화·각성하세요.</p>' +
       '<div class="v7tokline"><span id="charTokens">🔮 각성 토큰 0개</span><span>강화 100/200/500💎</span></div>' +
       '<div class="v7variants" id="charVariants"></div>' +
       '<div class="v7chgrid" id="charGrid"></div>' +
@@ -593,6 +660,18 @@
       '<button id="v7ChatClose" class="v7-chat-x" type="button" aria-label="닫기">✕</button></div>' +
       '<div class="v7tabs" id="v7ChatTabs"><button data-ctab="all" class="on">전체</button>' +
       '<button data-ctab="room" id="v7ChatTabRoom">방 채팅</button></div>' +
+      '<div class="v7chat-rbar" id="v7ChatRoomBar" style="display:none">' +
+      '<b id="v7ChatRoomName">방</b>' +
+      '<button id="v7ChatCopy" class="v7chat-code" type="button" title="방 코드 복사">코드</button>' +
+      '<button id="v7ChatMore" class="v7chat-mini" type="button">방 목록</button>' +
+      '</div>' +
+      '<div class="v7chat-panel" id="v7ChatPanel" style="display:none">' +
+      '<div class="v7chat-row"><input id="v7ChatTitleInput" type="text" maxlength="30" autocomplete="off" placeholder="방 이름 (선택)">' +
+      '<button id="v7ChatCreate" type="button">방 만들기</button></div>' +
+      '<div class="v7chat-row"><input id="v7ChatCodeInput" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="방 코드 입력">' +
+      '<button id="v7ChatJoin" type="button">입장</button></div>' +
+      '<div class="v7chat-recent" id="v7ChatRoomList"></div>' +
+      '</div>' +
       '<p class="v7-chat-note" id="v7ChatNote" style="display:none">오프라인 · AI 라이벌이 답해요. 실시간 채팅은 Pickle 미니앱에서.</p>' +
       '<div class="v7-chat-list" id="v7ChatList"></div>' +
       '<div class="v7-chat-input"><input id="v7ChatInput" type="text" maxlength="200" autocomplete="off" placeholder="메시지를 입력하세요">' +
@@ -618,6 +697,34 @@
     $('#v7ChatClose').addEventListener('click', closeChat);
     $('#v7ChatSend').addEventListener('click', sendChat);
     $('#v7ChatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendChat(); });
+    $('#v7ChatCreate').addEventListener('click', createChatRoom);
+    $('#v7ChatJoin').addEventListener('click', function () {
+      var i = $('#v7ChatCodeInput');
+      joinChatRoom(i ? i.value : '');
+    });
+    $('#v7ChatCodeInput').addEventListener('input', function () {
+      this.value = String(this.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    });
+    $('#v7ChatCodeInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') joinChatRoom(this.value);
+    });
+    $('#v7ChatTitleInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') createChatRoom();
+    });
+    $('#v7ChatCopy').addEventListener('click', function () { copyChatCode(chat.room); });
+    $('#v7ChatMore').addEventListener('click', function () {
+      chat.panel = !chat.panel;
+      chatRoomBar();
+      if (chat.panel) loadChatRooms();
+    });
+    $('#v7ChatRoomList').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-code]') : null;
+      if (!b) return;
+      var act = b.dataset.act || 'join';
+      if (act === 'copy') copyChatCode(b.dataset.code);
+      else if (act === 'game') joinChatRoom(b.dataset.code, true);
+      else joinChatRoom(b.dataset.code);
+    });
     $$('#v7ChatTabs button').forEach(function (b) {
       b.addEventListener('click', function () { setChatTab(b.dataset.ctab); });
     });
@@ -700,7 +807,7 @@
       card.dataset.id = c.id;
       card.style.setProperty('--k1', c.c1);
       card.style.setProperty('--k2', c.c2);
-      card.innerHTML = portrait(c.id, { w: 96 }) +
+      card.innerHTML = portrait(c.id, { w: 132 }) +
         '<b>' + c.name + ' <small>' + c.en + '</small></b>' +
         '<i>' + c.alias + '</i>' +
         '<em>' + c.quote + '</em>' +
@@ -780,7 +887,7 @@
       card.className = 'v7chcard' + (owned ? '' : ' locked') + (eq && eq.id === c.id ? ' on' : '') + (aw ? ' awakened' : '');
       card.style.setProperty('--k1', c.c1);
       card.style.setProperty('--k2', c.c2);
-      card.innerHTML = (owned ? portrait(c.id, { w: 96, variant: eq && eq.id === c.id ? variantOf() : 'uniform' })
+      card.innerHTML = (owned ? portrait(c.id, { w: 132, variant: eq && eq.id === c.id ? variantOf() : 'uniform' })
         : '<span class="v7-lockportrait">🔒</span>') +
         '<b>' + (owned ? c.name : '???') + ' <small>' + c.en + '</small></b>' +
         '<i>' + c.alias + '</i>' +
@@ -829,7 +936,7 @@
       card.className = 'v7chcard small' + (owned ? '' : ' locked') + (pickSel === c.id ? ' on' : '');
       card.style.setProperty('--k1', c.c1);
       card.style.setProperty('--k2', c.c2);
-      card.innerHTML = (owned ? portrait(c.id, { w: 74, variant: c.id === (v.charEq || '') ? variantOf() : 'uniform' })
+      card.innerHTML = (owned ? portrait(c.id, { w: 96, variant: c.id === (v.charEq || '') ? variantOf() : 'uniform' })
         : '<span class="v7-lockportrait">🔒</span>') +
         '<b>' + (owned ? c.name : '???') + '</b><i>' + c.alias + '</i>';
       card.addEventListener('click', function () {
@@ -922,7 +1029,7 @@
     var box = $('#eventList');
     if (!box) return;
     apiFetch('events').then(function (j) {
-      eventsCache = (j && j.events) || [];
+      eventsCache = syncEventRows().concat((j && j.events) || []);
       var v = p7(); if (v) { v.lastEventCount = eventsCache.filter(function (e) { return !e.claimed; }).length; }
       renderEvents();
       refreshHomeBadges();
@@ -942,7 +1049,7 @@
         '<p>' + esc(ev.body || '') + '</p>' +
         '<div class="v7event-foot"><span class="v7rw">💎 ' + fmt(ev.reward_gems || 0) + (ev.reward_item ? ' · ' + esc(ev.reward_item) : '') + '</span>' +
         '<button class="btn small ' + (ev.claimed ? '' : 'primary') + '" ' + (ev.claimed ? 'disabled' : '') + '>' +
-        (ev.claimed ? '수령 완료' : '보상 받기') + '</button></div>';
+        (ev.local ? '🔗 연동됨' : ev.claimed ? '수령 완료' : '보상 받기') + '</button></div>';
       var btn = d.querySelector('button');
       if (btn && !ev.claimed) {
         btn.addEventListener('click', function () { claimEvent(ev, btn); });
@@ -1317,6 +1424,8 @@
     renderCharDetail(id);
     openModal('modalCharDetail');
   }
+  var FX_NAMES = { petal: '꽃잎', bolt: '번개', pixel: '픽셀', shard: '유리조각', orbit: '궤도',
+    stardust: '별가루', void: '블랙홀', prism: '프리즘', neon: '네온', crown: '왕관' };
   function renderCharDetail(id) {
     var body = $('#charDetailBody');
     if (!body) return;
@@ -1333,7 +1442,7 @@
     var seg = '';
     for (var i = 1; i <= MAX_LEVEL; i++) seg += '<i class="' + (i <= lv ? 'on' : '') + '"></i>';
     var html = '<div class="v7d-top">' +
-      portrait(id, { w: 128, variant: variantOf() }) +
+      portrait(id, { w: 186, variant: variantOf() }) +
       '<div class="v7d-id"><b>' + c.name + '</b><small>' + c.en + ' · ' + (c.gender === 'm' ? '남' : '여') + '</small>' +
       '<i>' + c.alias + '</i><em>' + esc(c.quote) + '</em></div></div>';
     if (!owned) {
@@ -1362,6 +1471,9 @@
         ? '<button id="btnCharUpgrade" class="btn primary v7d-btn">강화하기 · ' + fmt(nextCost) + '💎</button>'
         : '') +
       '</div>';
+    html += '<div class="v7d-fx' + (aw ? ' on' : '') + '"><b>✦ 타격 이펙트</b><span>' +
+      (aw ? FX_NAMES[c.effect] + ' 이펙트 사용 중 · 노트를 칠 때마다 터져요'
+          : '각성하면 ' + FX_NAMES[c.effect] + ' 이펙트가 켜져요') + '</span></div>';
     /* awakening */
     var tokens = (p7() && p7().tokens) || 0;
     html += '<div class="v7d-awakebox' + (aw ? ' on' : '') + '">' +
@@ -1512,11 +1624,29 @@
   /* ======================================================================
      5c. PLAYER CHAT — text-message bubbles (lobby + room)
      ====================================================================== */
-  var chat = { open: false, room: '', lastId: 0, timer: 0, busy: false, offline: false, seen: {} };
+  var chat = { open: false, tab: 'all', room: '', roomTitle: '', lastId: 0, timer: 0,
+    busy: false, offline: false, seen: {}, rooms: [], panel: false };
 
-  function chatRoomCode() {
+  var CHAT_ROOM_KEY = 'rhythm.chat.room';
+  var CHAT_ROOMS_KEY = 'rhythm.chat.rooms';
+
+  function chatSavedRoom() {
+    try {
+      var raw = localStorage.getItem(CHAT_ROOM_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return (o && o.code) ? o : null;
+    } catch (e) { return null; }
+  }
+  function chatRememberRoom(code, title) {
+    try {
+      if (code) localStorage.setItem(CHAT_ROOM_KEY, JSON.stringify({ code: code, title: title || '' }));
+      else localStorage.removeItem(CHAT_ROOM_KEY);
+    } catch (e) {}
+  }
+  function gameRoomCode() {
     var R = window.RhythmRoom;
-    return (R && R.code) ? String(R.code) : '';
+    return (R && R.code) ? String(R.code).toUpperCase() : '';
   }
   function chatTime(ts) {
     var d = new Date((ts || 0) * 1000);
@@ -1546,14 +1676,92 @@
     var list = $('#v7ChatList');
     if (list) list.innerHTML = '<div class="v7chat-empty">' + text + '</div>';
   }
+  function chatHead() {
+    var span = $('#v7ChatRoom');
+    if (!span) return;
+    if (chat.tab !== 'room') { span.textContent = '전체 로비'; return; }
+    if (!chat.room) { span.textContent = '방 채팅'; return; }
+    span.textContent = (chat.roomTitle ? chat.roomTitle + ' · ' : '') + chat.room;
+  }
+  function chatRoomBar() {
+    var inRoom = chat.tab === 'room' && !!chat.room;
+    var bar = $('#v7ChatRoomBar');
+    if (bar) bar.style.display = inRoom ? '' : 'none';
+    var panel = $('#v7ChatPanel');
+    if (panel) panel.style.display = (chat.tab === 'room' && (!inRoom || chat.panel)) ? '' : 'none';
+    var name = $('#v7ChatRoomName');
+    if (name) name.textContent = chat.roomTitle || (chat.room ? '방 ' + chat.room : '방 채팅');
+    var codeBtn = $('#v7ChatCopy');
+    if (codeBtn) codeBtn.textContent = chat.room ? chat.room + ' ⧉' : '코드';
+    var input = $('#v7ChatInput');
+    if (input) input.placeholder = (chat.tab === 'room' && chat.room) ? '방에 메시지를 보내세요' : '메시지를 입력하세요';
+  }
+  function chatPoll(on) {
+    if (chat.timer) { clearInterval(chat.timer); chat.timer = 0; }
+    if (on) chat.timer = setInterval(loadChat, 3000);
+  }
+  function chatRoomsCached() {
+    try {
+      var raw = localStorage.getItem(CHAT_ROOMS_KEY);
+      var arr = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(arr)) chat.rooms = arr;
+    } catch (e) {}
+  }
+  function renderRoomList() {
+    var box = $('#v7ChatRoomList');
+    if (!box) return;
+    var html = '';
+    var g = gameRoomCode();
+    if (g && g !== chat.room) {
+      html += '<button type="button" class="v7chat-game" data-code="' + esc(g) + '" data-act="game">' +
+        '게임 방 ' + esc(g) + ' 채팅으로 입장</button>';
+    }
+    var rooms = chat.rooms || [];
+    if (!rooms.length) {
+      html += '<div class="v7chat-empty2">아직 만든 방이 없어요.<br>방을 만들거나 <b>6자리 코드</b>로 입장해 보세요.</div>';
+    }
+    rooms.forEach(function (r) {
+      html += '<div class="v7chat-room' + (r.code === chat.room ? ' on' : '') + '">' +
+        '<button type="button" class="v7chat-rjoin" data-code="' + esc(r.code) + '" data-act="join">' +
+        '<b>' + esc(r.title || '이름 없는 방') + '</b>' +
+        '<small>' + esc(r.code) + (r.last_text ? ' · ' + esc(String(r.last_text).slice(0, 16)) : ' · 새 방') + '</small>' +
+        '</button>' +
+        '<button type="button" class="v7chat-rcopy" data-code="' + esc(r.code) + '" data-act="copy">복사</button>' +
+        '</div>';
+    });
+    box.innerHTML = html;
+  }
+  function loadChatRooms() {
+    apiFetch('chat/rooms').then(function (j) {
+      if (!j || !j.ok) return;
+      chat.rooms = j.rooms || [];
+      try { localStorage.setItem(CHAT_ROOMS_KEY, JSON.stringify(chat.rooms)); } catch (e) {}
+      if (chat.room) {
+        chat.rooms.forEach(function (r) {
+          if (r.code === chat.room && r.title && r.title !== chat.roomTitle) {
+            chat.roomTitle = r.title;
+            chatRememberRoom(r.code, r.title);
+            chatHead(); chatRoomBar();
+          }
+        });
+      }
+      renderRoomList();
+    }).catch(function () {});
+  }
   function openChat() {
     var box = $('#v7ChatDrawer');
     if (!box) return;
     chat.open = true;
     box.classList.add('show');
-    $('#v7ChatFab').classList.add('on');
+    var fab = $('#v7ChatFab');
+    if (fab) fab.classList.add('on');
+    if (chat.tab !== 'room') chat.tab = chat.tab || 'all';
+    if (chat.tab === 'room' && !chat.room) {
+      var saved = chatSavedRoom();
+      if (saved) { chat.room = saved.code; chat.roomTitle = saved.title || ''; }
+    }
+    chatRoomsCached();
     setChatTab(chat.tab || 'all');
-    refreshChatRooms();
   }
   function closeChat() {
     chat.open = false;
@@ -1561,34 +1769,134 @@
     if (box) box.classList.remove('show');
     var fab = $('#v7ChatFab');
     if (fab) fab.classList.remove('on');
-    if (chat.timer) { clearInterval(chat.timer); chat.timer = 0; }
-  }
-  function refreshChatRooms() {
-    var code = chatRoomCode();
-    var tab = $('#v7ChatTabRoom');
-    if (tab) {
-      tab.textContent = code ? '방 ' + code : '방 채팅';
-      tab.disabled = !code;
-      tab.classList.toggle('off', !code);
-    }
+    chatPoll(false);
   }
   function setChatTab(tab) {
-    if (tab === 'room' && !chatRoomCode()) { toast('방에 들어가면 방 채팅을 쓸 수 있어요'); return; }
     chat.tab = tab;
-    chat.room = tab === 'room' ? chatRoomCode() : '';
+    if (tab === 'all') { chat.room = ''; chat.roomTitle = ''; }
+    else if (!chat.room) {
+      var saved = chatSavedRoom();
+      if (saved) { chat.room = saved.code; chat.roomTitle = saved.title || ''; }
+    }
     chat.lastId = 0;
     chat.seen = {};
     $$('#v7ChatTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.ctab === tab); });
     var list = $('#v7ChatList');
     if (list) list.innerHTML = '';
-    var title = $('#v7ChatRoom');
-    if (title) title.textContent = chat.room ? '방 ' + chat.room : '전체 로비';
+    chat.panel = tab === 'room' ? !chat.room : false;
+    chatHead();
+    chatRoomBar();
+    if (tab === 'room') {
+      renderRoomList();
+      loadChatRooms();
+      if (!chat.room) {
+        chatPoll(false);
+        chatEmpty('방을 만들거나 <b>코드</b>로 입장해 보세요.<br>방을 만들면 6자리 코드가 생겨요.');
+        return;
+      }
+    }
     loadChat();
-    if (chat.timer) clearInterval(chat.timer);
-    chat.timer = setInterval(loadChat, 3000);
+    chatPoll(true);
+  }
+  function chatEnterRoom(code, title) {
+    code = String(code || '').toUpperCase();
+    if (!code) return;
+    chat.room = code;
+    chat.roomTitle = title || '';
+    chat.tab = 'room';
+    chat.panel = false;
+    chat.lastId = 0;
+    chat.seen = {};
+    chatRememberRoom(code, chat.roomTitle);
+    $$('#v7ChatTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.ctab === 'room'); });
+    var list = $('#v7ChatList');
+    if (list) list.innerHTML = '';
+    chatHead();
+    chatRoomBar();
+    renderRoomList();
+    loadChat();
+    chatPoll(true);
+  }
+  function chatExitRoom() {
+    chat.room = '';
+    chat.roomTitle = '';
+    chat.panel = true;
+    chat.lastId = 0;
+    chat.seen = {};
+    chatRememberRoom('', '');
+    var list = $('#v7ChatList');
+    if (list) list.innerHTML = '';
+    chatHead();
+    chatRoomBar();
+    renderRoomList();
+    chatPoll(false);
+    chatEmpty('방에서 나왔어요. 다른 방을 만들거나 <b>코드</b>로 입장해 보세요.');
+    toast('방에서 나왔어요');
+  }
+  function copyChatCode(code) {
+    if (!code) return;
+    var done = function () { toast('방 코드 ' + code + ' 를 복사했어요'); };
+    var fallback = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = code;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) done(); else toast('복사할 수 없어요 · 코드 ' + code);
+      } catch (e) { toast('복사할 수 없어요 · 코드 ' + code); }
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done, fallback);
+        return;
+      }
+    } catch (e) {}
+    fallback();
+  }
+  function createChatRoom() {
+    if (chat.busy) return;
+    var inp = $('#v7ChatTitleInput');
+    var title = inp ? String(inp.value || '').trim().slice(0, 30) : '';
+    chat.busy = true;
+    apiFetch('chat/rooms', { title: title }).then(function (j) {
+      chat.busy = false;
+      if (!j || !j.ok || !j.room) {
+        toast(j && j.error === 'no_session' ? '먼저 로그인해 주세요' : '방을 만들지 못했어요');
+        return;
+      }
+      if (inp) inp.value = '';
+      chatEnterRoom(j.room.code, j.room.title);
+      toast('채팅방 ' + j.room.code + ' 를 만들었어요! 코드를 친구에게 알려주세요', 3600);
+      loadChatRooms();
+    }).catch(function () { chat.busy = false; toast('방을 만들지 못했어요'); });
+  }
+  function joinChatRoom(code, makeIfMissing) {
+    code = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!code) { toast('방 코드를 입력해 주세요'); return; }
+    if (chat.busy) return;
+    chat.busy = true;
+    var body = { code: code };
+    if (makeIfMissing) { body.create = true; body.title = '게임 방'; }
+    apiFetch('chat/rooms', body).then(function (j) {
+      chat.busy = false;
+      if (!j || !j.ok) {
+        toast(j && j.error === 'not_found' ? '그 코드의 방이 없어요' : '입장하지 못했어요');
+        return;
+      }
+      var inp = $('#v7ChatCodeInput');
+      if (inp) inp.value = '';
+      chatEnterRoom(j.room.code, j.room.title);
+      toast('채팅방 ' + j.room.code + ' 에 입장했어요' + (j.created ? ' (새로 만들었어요)' : ''));
+      loadChatRooms();
+    }).catch(function () { chat.busy = false; toast('입장하지 못했어요'); });
   }
   function loadChat() {
     if (!chat.open) return;
+    if (chat.tab === 'room' && !chat.room) return;
     var room = chat.room || '';
     var url = 'chat?room=' + encodeURIComponent(room) + (chat.lastId ? '&after=' + chat.lastId : '');
     apiFetch(url).then(function (j) {
@@ -1622,6 +1930,7 @@
     if (!inp) return;
     var text = (inp.value || '').trim();
     if (!text || chat.busy) return;
+    if (chat.tab === 'room' && !chat.room) { toast('먼저 방을 만들거나 입장해 주세요'); return; }
     chat.busy = true;
     var v = p7();
     var cid = (v && v.charEq) || '';
@@ -1797,19 +2106,29 @@
   }
 
   /* animated pose rig: idle breathing/sway + strike when acting ---------- */
-  function poseStrike(el) {
+  var POSE_HITS = ['pose-hit-0', 'pose-hit-1', 'pose-hit-2', 'pose-hit-3'];
+  var bossPoseIx = 0;
+  function poseHit(el, lane) {
     if (!el || !el.classList) return;
-    el.classList.remove('pose-strike');
+    var cls = POSE_HITS[(lane == null ? (bossPoseIx++) : lane) % 4];
+    POSE_HITS.forEach(function (k) { if (k !== cls) el.classList.remove(k); });
+    el.classList.remove(cls);
     void el.offsetWidth;
-    el.classList.add('pose-strike');
+    el.classList.add(cls);
     clearTimeout(el._poseT);
-    el._poseT = setTimeout(function () { el.classList.remove('pose-strike'); }, 430);
+    el._poseT = setTimeout(function () { el.classList.remove(cls); }, 470);
   }
-  function poseDance(el) {
+  function poseDance(el) { poseHit(el, 1); }
+  function idleGroove(el, bpm) {
     if (!el || !el.classList) return;
-    el.classList.add('pose-dance');
-    clearTimeout(el._danceT);
-    el._danceT = setTimeout(function () { el.classList.remove('pose-dance'); }, 620);
+    var b = bpm > 40 && bpm < 260 ? bpm : 120;
+    el.style.setProperty('--groove', (240 / b).toFixed(3) + 's');
+    el.classList.add('pose-idle-groove');
+  }
+  function grooveAll(root, bpm) {
+    if (!root) return;
+    var list = root.classList && root.classList.contains('v7-svg') ? [root] : root.querySelectorAll('.v7-svg');
+    Array.prototype.forEach.call(list, function (el) { idleGroove(el, bpm); });
   }
 
   /* per-character hit effects ------------------------------------------- */
@@ -1818,8 +2137,11 @@
     if (!c) return false;
     try {
       var pv = document.querySelector('#v7playerArt .v7-svg');
-      if (pv) (jr === 'perfect' ? poseDance : poseStrike)(pv);
+      if (pv) poseHit(pv, lane);
     } catch (e) {}
+    /* the character's own hit effect is an awakening reward: before each성 the
+       standard note-skin feedback from the engine plays instead */
+    if (!isAwake(c.id)) return false;
     var n = jr === 'perfect' ? 12 : jr === 'great' ? 8 : 6;
     var color = c.c1, color2 = c.c2;
     for (var i = 0; i < n; i++) {
@@ -1936,19 +2258,21 @@
     var me = equippedChar();
     var scr = document.getElementById('scrGame');
     if (scr) scr.classList.remove('v7-hasboss');
-    if (me && v && v.startersDone && !(G && G.round && G.round.boss)) {
-      var stage = $('#stage');
-      if (stage) {
+    if (me && v && v.startersDone) {
+      var cast = castBar();
+      if (cast) {
         var pv = document.createElement('div');
         pv.id = 'v7playerArt';
         pv.className = 'v7-player';
-        pv.innerHTML = portrait(me.id, { w: 44, variant: variantOf(), cls: 'v7-player-p' });
-        stage.appendChild(pv);
+        pv.innerHTML = portrait(me.id, { w: 64, variant: variantOf(), cls: 'v7-player-p' });
+        cast.appendChild(pv);
+        grooveAll(pv, song.bpm);
+        try { window.dispatchEvent(new Event('resize')); } catch (e) {}
       }
     }
     if (!G || !G.round || !G.round.boss) return;
     var def = G.round.boss.def;
-    var stageEl = $('#stage');
+    var stageEl = castBar();
     if (!stageEl) return;
     if (scr) scr.classList.add('v7-hasboss');
     var wrap = document.createElement('div');
@@ -1964,12 +2288,26 @@
       var c = charByStage(def.stage);
       if (!c) return;
       wrap.innerHTML = '<span class="v7-single-boss" style="--k1:' + c.c1 + ';--k2:' + c.c2 + '">' +
-        svgChar(c.id, { w: 140, cls: 'v7-svg-boss' }) +
+        svgChar(c.id, { w: 118, cls: 'v7-svg-boss' }) +
         '<i class="v7-boss-quote">' + esc(c.quote) + '</i></span>';
     }
     stageEl.appendChild(wrap);
+    grooveAll(wrap, song.bpm);
+    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
     watchBossFx(wrap);
   }
+  function castBar() {
+    var bar = document.getElementById('v7CastBar');
+    if (bar) return bar;
+    var stageEl = document.getElementById('stage');
+    if (!stageEl || !stageEl.parentNode) return null;
+    bar = document.createElement('div');
+    bar.id = 'v7CastBar';
+    bar.className = 'v7-castbar';
+    stageEl.parentNode.insertBefore(bar, stageEl);
+    return bar;
+  }
+
   function removeBossArt() {
     ['v7bossArt', 'v7playerArt'].forEach(function (id) { var el = document.getElementById(id); if (el) el.remove(); });
     var scr = document.getElementById('scrGame');
@@ -1984,6 +2322,8 @@
       fxObserver = new MutationObserver(function () {
         if (atk.classList.contains('show')) {
           wrap.classList.add('attacking');
+          var bs = wrap.querySelector('.v7-svg');
+          if (bs) poseHit(bs, bossPoseIx++);
           clearTimeout(wrap._atkT);
           wrap._atkT = setTimeout(function () { wrap.classList.remove('attacking'); }, 1300);
         }
@@ -2013,7 +2353,7 @@
       if (cv) {
         var box = document.createElement('div');
         box.className = 'v7-bossmini';
-        box.innerHTML = portrait(c.id, { w: 88 });
+        box.innerHTML = portrait(c.id, { w: 104 });
         cv.replaceWith(box);
       }
       var nm = card.querySelector('h4');
@@ -2127,8 +2467,88 @@
   Object.defineProperty(window, '__v7_lastTags', { get: function () { return lastTags; } });
 
   /* Uvimun admin code ---------------------------------------------------- */
+  function fnv1a(str) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return ('0000000' + (h >>> 0).toString(16)).slice(-8);
+  }
+  function b64Json(b64) {
+    try {
+      var raw = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+      try { return JSON.parse(decodeURIComponent(escape(raw))); } catch (e) { return JSON.parse(raw); }
+    } catch (e) { return null; }
+  }
+  function syncEventRows() {
+    var v = p7();
+    var list = (v && v.syncEvents) || [];
+    return list.map(function (e) {
+      return { id: 'sync-' + e.id, title: e.title || '연동 이벤트', body: e.body || '',
+        period: '🔗 연동 코드', reward_gems: e.gems || 0,
+        reward_item: e.tokens ? '각성 토큰 ' + e.tokens + '개' : '',
+        claimed: true, local: true };
+    });
+  }
+  function syncRedeemMessage(msgEl, text, ok) {
+    if (msgEl) {
+      msgEl.textContent = text;
+      msgEl.style.color = ok ? '#7cf0d4' : '#ff8fa8';
+      msgEl.style.display = 'block';
+    }
+  }
+  function handleSyncCode(code, msgEl) {
+    var parts = String(code || '').trim().split('.');
+    if (parts.length !== 3 || parts[0] !== 'UBM1') return false;
+    var b64 = parts[1], sig = parts[2].toLowerCase();
+    if (fnv1a('UVM_SYNC_2026:' + b64) !== sig) {
+      syncRedeemMessage(msgEl, '연동 코드 서명이 맞지 않아요', false);
+      return true;
+    }
+    var payload = b64Json(b64);
+    if (!payload || !payload.id) {
+      syncRedeemMessage(msgEl, '연동 코드 내용을 읽지 못했어요', false);
+      return true;
+    }
+    var v = p7(), p = prog();
+    if (!v || !p) { syncRedeemMessage(msgEl, '먼저 로그인해 주세요', false); return true; }
+    v.syncIds = v.syncIds || {};
+    if (v.syncIds[payload.id]) {
+      syncRedeemMessage(msgEl, '이미 사용한 연동 코드예요', false);
+      toast('이미 연동한 코드예요');
+      return true;
+    }
+    v.syncIds[payload.id] = Date.now();
+    var gems = Math.max(0, parseInt(payload.gems || 0, 10) || 0);
+    var tokens = Math.max(0, parseInt(payload.tokens || 0, 10) || 0);
+    if (gems) p.gems = (p.gems || 0) + gems;
+    if (tokens) v.tokens = (v.tokens || 0) + tokens;
+    var kind = String(payload.kind || '');
+    var title = payload.title || (kind === 'notice' ? '공지' : '이벤트');
+    if (kind === 'event' || kind === 'notice') {
+      v.syncEvents = v.syncEvents || [];
+      v.syncEvents.unshift({ id: payload.id, title: title,
+        body: payload.msg || payload.body || '', kind: kind, at: Date.now(),
+        gems: gems, tokens: tokens });
+      if (v.syncEvents.length > 20) v.syncEvents = v.syncEvents.slice(0, 20);
+    }
+    save();
+    try { if (window.__rhythm && window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
+    var line = '「' + title + '」 연동 완료!' +
+      (gems ? ' · 💎 +' + fmt(gems) : '') + (tokens ? ' · 🔮 +' + fmt(tokens) : '');
+    syncRedeemMessage(msgEl, line, true);
+    toast('🔗 ' + line, 4200);
+    if (kind === 'event' || kind === 'notice') {
+      eventsCache = syncEventRows().concat(eventsCache.filter(function (e) { return !e.local; }));
+      renderEvents();
+      refreshHomeBadges();
+    }
+    return true;
+  }
   function handleCode(code, msgEl) {
     var c = String(code || '').trim();
+    if (/^UBM1\./.test(c)) return handleSyncCode(c, msgEl);
     if (c.toLowerCase() !== 'uvimun') return false;
     var p = prog(); var v = p7();
     if (!p || !v) return false;
@@ -2136,11 +2556,15 @@
     v.startersDone = true;
     if (!v.starter.length) v.starter = [CHARACTERS[0].id, CHARACTERS[1].id];
     v.starter.forEach(function (id) { v.chars[id] = true; });
+    v.awaken = v.awaken || {};
+    v.levels = v.levels || {};
     CHARACTERS.forEach(function (ch) {
       v.chars[ch.id] = true;
       v.charSkin['uni_' + ch.id] = true;
       v.charSkin['hanbok_' + ch.id] = true;
       v.bossShape['bs_' + ch.id] = true;
+      v.levels[ch.id] = MAX_LEVEL;
+      v.awaken[ch.id] = true;   /* Uvimun awakens every character */
     });
     if (!v.charEq) v.charEq = CHARACTERS[0].id;
     v.hidden = true;

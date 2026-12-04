@@ -88,6 +88,7 @@
     if (!Array.isArray(parsed.users)) parsed.users = [];
     if (!Array.isArray(parsed.rooms)) parsed.rooms = [];
     if (!Array.isArray(parsed.custom)) parsed.custom = [];
+    if (!Array.isArray(parsed.chatRooms)) parsed.chatRooms = [];
     if (!parsed.sessions || typeof parsed.sessions !== 'object') parsed.sessions = {};
     if (typeof parsed.nextUid !== 'number') parsed.nextUid = 1;
     if (typeof parsed.nextSongId !== 'number') parsed.nextSongId = 1;
@@ -470,7 +471,7 @@
     var a = 0, b = 0;
     members.forEach(function (m) { if (m.team === 0) a += m.score || 0; else b += m.score || 0; });
     return {
-      code: room.code, mode: room.mode, song: room.song || '', diff: room.diff || 'normal',
+      code: room.code, mode: room.mode, items: !!room.items, song: room.song || '', diff: room.diff || 'normal',
       note: room.note || 'melody', status: room.status, host: room.hostId === uid,
       members: members, cap: CAP[room.mode] || 2, teamScore: [a, b], teamTotal: a + b
     };
@@ -487,7 +488,7 @@
     if (purgeRooms()) save();
     var mode = (body && CAP[body.mode]) ? body.mode : 'friendly';
     var room = {
-      code: newRoomCode(), hostId: u.id, mode: mode, song: '', diff: 'normal', note: 'melody',
+      code: newRoomCode(), hostId: u.id, mode: mode, items: !!(body && body.items), song: '', diff: 'normal', note: 'melody',
       status: 'idle', created: now(), updated: now(), members: []
     };
     var m = roomMember(u.id);
@@ -797,6 +798,120 @@
       reply: reply ? { id: reply.id, nickname: reply.nick, char_id: reply.char, message: reply.text, at: reply.at, mine: false } : null }];
   }
 
+  /* chat rooms (create / join / recent) — mirrors GET|POST api/chat/rooms */
+  var ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  function chatRoomPublic(r, uid) {
+    var last = null, count = 0;
+    (db.chat || []).forEach(function (m) {
+      if (m.room !== r.code) return;
+      count++;
+      if (!last || m.id > last.id) last = m;
+    });
+    return { code: r.code, title: r.title || '', created_at: Math.round(r.at), mine: r.creator === uid,
+      last_at: last ? last.at : 0, last_text: last ? String(last.text).slice(0, 60) : '', messages: count };
+  }
+
+  function chatRoomsList(q, headers) {
+    load();
+    var u = sessionUser(headers);
+    var code = (queryParam(q, 'code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (code) {
+      var hit = (db.chatRooms || []).filter(function (r) { return r.code === code; })[0];
+      return [200, { ok: true, offline: true, exists: !!hit, room: hit ? chatRoomPublic(hit, u && u.id) : null }];
+    }
+    if (!u) return [200, { ok: true, offline: true, rooms: [] }];
+    var rooms = (db.chatRooms || []).filter(function (r) {
+      return (r.members || []).indexOf(u.id) >= 0;
+    }).map(function (r) { return chatRoomPublic(r, u.id); })
+      .sort(function (a, b) { return (b.last_at - a.last_at) || (b.created_at - a.created_at); });
+    return [200, { ok: true, offline: true, rooms: rooms.slice(0, 30) }];
+  }
+
+  function chatRoomsPost(body, headers) {
+    load();
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var code = String((body && body.code) || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    var title = String((body && body.title) || '').trim().slice(0, 30);
+    var r = null;
+    if (code) {
+      if (code.length < 4) return [400, { ok: false, error: 'bad_code' }];
+      r = (db.chatRooms || []).filter(function (x) { return x.code === code; })[0] || null;
+      if (r) {
+        if (!Array.isArray(r.members)) r.members = [];
+        if (r.members.indexOf(u.id) < 0) r.members.push(u.id);
+        save();
+        return [200, { ok: true, offline: true, created: false, room: chatRoomPublic(r, u.id) }];
+      }
+      if (!(body && body.create)) return [404, { ok: false, error: 'not_found' }];
+    } else {
+      code = '';
+      for (var i = 0; i < 40; i++) {
+        var pick = '';
+        for (var j = 0; j < 6; j++) pick += ROOM_CHARS.charAt(Math.floor(Math.random() * ROOM_CHARS.length));
+        if (!(db.chatRooms || []).some(function (x) { return x.code === pick; })) { code = pick; break; }
+      }
+      if (!code) return [500, { ok: false, error: 'no_code' }];
+    }
+    r = { code: code, title: title || (u.nickname + '의 방'), creator: u.id, at: now(), members: [u.id] };
+    db.chatRooms.push(r);
+    save();
+    return [200, { ok: true, offline: true, created: true, room: chatRoomPublic(r, u.id) }];
+  }
+
+  /* ---------------------------------------------------------- sync codes -- */
+  function fnv1a(str) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return ('0000000' + (h >>> 0).toString(16)).slice(-8);
+  }
+  function b64Json(b64) {
+    try {
+      var raw = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+      try { return JSON.parse(decodeURIComponent(escape(raw))); } catch (e) { return JSON.parse(raw); }
+    } catch (e) { return null; }
+  }
+  function apiRedeem(body, headers) {
+    load();
+    var code = String((body && body.code) || '').trim();
+    var parts = code.split('.');
+    if (parts.length !== 3 || parts[0] !== 'UBM1') {
+      return [200, { ok: false, error: 'offline', message: '오프라인 앱에서는 이 코드를 등록할 수 없어요' }];
+    }
+    if (fnv1a('UVM_SYNC_2026:' + parts[1]) !== parts[2].toLowerCase()) return [200, { ok: false, error: 'bad_code' }];
+    var payload = b64Json(parts[1]);
+    if (!payload || !payload.id) return [200, { ok: false, error: 'bad_code' }];
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var p = (u.progress && typeof u.progress === 'object') ? u.progress : {};
+    var v = (p.v7 && typeof p.v7 === 'object') ? p.v7 : (p.v7 = {});
+    v.syncIds = v.syncIds || {};
+    if (v.syncIds[payload.id]) return [409, { ok: false, error: 'used', message: '이미 사용한 연동 코드예요' }];
+    v.syncIds[payload.id] = now();
+    var gems = Math.max(0, parseInt(payload.gems || 0, 10) || 0);
+    var tokens = Math.max(0, parseInt(payload.tokens || 0, 10) || 0);
+    if (gems) {
+      var cur = typeof p.gems === 'number' ? p.gems : (u.gems || 0);
+      p.gems = Math.min(10000000, cur + gems);
+      u.gems = p.gems;
+    }
+    if (tokens) v.tokens = (parseInt(v.tokens, 10) || 0) + tokens;
+    var kind = String(payload.kind || '');
+    var title = String(payload.title || (kind === 'notice' ? '공지' : '이벤트')).slice(0, 60);
+    if (kind === 'event' || kind === 'notice') {
+      v.syncEvents = v.syncEvents || [];
+      v.syncEvents.unshift({ id: payload.id, title: title, body: String(payload.msg || payload.body || '').slice(0, 400),
+        kind: kind, at: now(), gems: gems, tokens: tokens });
+      if (v.syncEvents.length > 20) v.syncEvents = v.syncEvents.slice(0, 20);
+    }
+    u.progress = p;
+    save();
+    var msg = '「' + title + '」 연동 완료!' + (gems ? ' · 💎 +' + gems : '') + (tokens ? ' · 🔮 +' + tokens : '');
+    return [200, { ok: true, offline: true, sync: true, message: msg, user: userPublic(u),
+      progress: p, rewards: { gems: gems, tokens: tokens } }];
+  }
+
   /* ------------------------------------------------------------- routing -- */
   function handle(method, path, body, headers) {
     var q = '';
@@ -835,6 +950,10 @@
     if (path === 'room/score' && method === 'POST') return apiRoomScore(body, headers);
     if (path === 'room/leave' && method === 'POST') return apiRoomLeave(body, headers);
     if (path.indexOf('room/') === 0) return apiRoomState(path.slice('room/'.length), headers);
+    if (path === 'chat/rooms') {
+      if (method === 'POST') return chatRoomsPost(body, headers);
+      return chatRoomsList(q, headers);
+    }
     if (path === 'chat') {
       if (method === 'POST') return apiChatSend(body, headers);
       return chatList(q, headers);
@@ -844,9 +963,9 @@
     if (path === 'events') return apiEvents(headers);
     if (path === 'event/claim' && method === 'POST') return apiEventClaim(body, headers);
     if (path === 'redeem') {
-      /* coupon and admin codes are a server feature - there is nothing to
-         check against on a phone that is not online */
-      return [200, { ok: false, error: 'offline', message: '오프라인 앱에서는 코드를 등록할 수 없어요' }];
+      /* Admin sync codes (UBM1.*) verify locally; other coupons need a server */
+      if (method === 'POST') return apiRedeem(body, headers);
+      return [405, { ok: false, error: 'method' }];
     }
     if (path.indexOf('admin/') === 0) return [403, { ok: false, error: 'offline' }];
     if (path === 'health') return [200, { ok: true, offline: true }];

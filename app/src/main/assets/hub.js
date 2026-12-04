@@ -484,10 +484,11 @@
     joined: false,
     started: false,
     mode: 'friendly',
+    items: false,
     active: function () { return !!(this.data && this.data.status === 'playing'); },
     create: function () {
       var self = this;
-      api('room/create', { mode: this.mode }).then(function (r) {
+      api('room/create', { mode: this.mode, items: !!self.items }).then(function (r) {
         if (!r.ok) { toast('방을 만들지 못했어요'); return; }
         self.code = r.room.code;
         self.data = r.room;
@@ -544,7 +545,8 @@
       window.RhythmEngine.loadChart(song).then(function (ok) {
         if (!ok) return;
         toast('방 대전 시작! ' + song.title, 2600);
-        window.__rhythm.start(song, room.diff, room.note, { mode: room.mode === 'friendly' ? 'friendly' : room.mode });
+        window.__rhythm.start(song, room.diff, room.note,
+          { mode: room.mode === 'friendly' ? 'friendly' : room.mode, items: !!room.items });
       });
     },
     showResult: function () {
@@ -610,6 +612,7 @@
       if (lobby) lobby.classList.add('hidden');
       $('#roomCode').textContent = room.code;
       var modeLabel = room.mode === 'coop' ? '협동 모드 (최대 2명)' : room.mode === 'team2' ? '2대2 팀전' : room.mode === 'team4' ? '4대4 팀전' : '친선전';
+      if (room.items) modeLabel += ' · ⚡아이템전';
       var songs = (window.RHYTHM_SONGS || []);
       var song = songs.filter(function (s) { return s.key === room.song; })[0];
       $('#roomMeta').textContent = modeLabel + ' · ' + (song ? song.title + ' · ' + room.diff.toUpperCase() + ' · ' + (room.note === 'lyric' ? '가사' : '멜로디') : '곡 선택 대기');
@@ -653,6 +656,16 @@
         empty.appendChild(e1); empty.appendChild(e2);
         box.appendChild(empty);
       }
+      var itemBtn = $('#btnRoomItems');
+      if (itemBtn) {
+        itemBtn.classList.toggle('on', !!room.items);
+        itemBtn.classList.toggle('off', !room.items);
+        itemBtn.setAttribute('aria-pressed', room.items ? 'true' : 'false');
+        var itemLbl = $('#lblRoomItems');
+        if (itemLbl) itemLbl.textContent = room.items ? 'ON' : 'OFF';
+        itemBtn.classList.toggle('hidden', room.status === 'playing');
+        itemBtn.disabled = !isHost || room.status === 'playing';
+      }
       var isHost = room.host;
       $('#btnRoomStart').classList.toggle('hidden', !isHost || room.status === 'playing');
       $('#btnRoomBots').classList.toggle('hidden', !isHost || room.status === 'playing');
@@ -673,6 +686,25 @@
     screen('room');
     if (Room.code) Room.render();
   }
+  function syncRoomItemBtn() {
+    var btn = $('#btnRoomItems');
+    if (!btn) return;
+    btn.classList.toggle('on', !!Room.items);
+    btn.classList.toggle('off', !Room.items);
+    btn.setAttribute('aria-pressed', Room.items ? 'true' : 'false');
+    var lbl = $('#lblRoomItems');
+    if (lbl) lbl.textContent = Room.items ? 'ON' : 'OFF';
+  }
+  bindTileDoc('btnRoomItems', function () {
+    if (Room.code && Room.data) {
+      if (!Room.data.host) { toast('방장만 아이템전을 바꿀 수 있어요'); return; }
+      toast('방을 만든 뒤에는 아이템전을 바꿀 수 없어요 · 새 방에서 설정해 주세요');
+      return;
+    }
+    Room.items = !Room.items;
+    syncRoomItemBtn();
+    toast(Room.items ? '⚡ 아이템전 ON · 이 방에서 상점 아이템을 씁니다' : '아이템전 OFF');
+  });
   bindTileDoc('btnRoomCreate', function () {
     Room.mode = currentRoomMode();
     Room.create();

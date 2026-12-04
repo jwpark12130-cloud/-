@@ -180,6 +180,12 @@
           <button class="mchip t-team4" data-play="team4"><em>👥</em>4대4</button>
         </div>
       </div>
+      <div class="setup-row item-row" id="rowItems">
+        <button id="btnItems" class="itembtn off" type="button" aria-pressed="false">
+          <em>⚡</em><b>아이템전</b><span id="lblItems">OFF</span>
+        </button>
+        <p class="itembtn-note">ON 하면 <b>1대1 · 2대2 · 4대4 · 친선전 · 랭킹전</b>에서 상점 아이템(미스 가드 · 피버 · 오토 퍼펙트 · 라이벌 방해)을 씁니다.</p>
+      </div>
       <div class="setup-row rival-row" id="rowRival">
         <div class="seg seg-rival" id="segRival">
           <button data-rival="0">초급<small>연습</small></button>
@@ -317,7 +323,7 @@
   <section id="scrRoom" class="screen">
     <div class="res-top">
       <button id="btnRoomBack" class="icon" aria-label="홈">←</button>
-      <div><h2>방 대전</h2><p>친선전 · 협동(최대 2명) · 2대2 · 4대4</p></div>
+      <div><h2>방 대전</h2><p>친선전 · 협동(최대 2명) · 2대2 · 4대4 · ⚡아이템전</p></div>
       <span class="gem">💎 <b id="gemCount5">0</b></span>
     </div>
     <div class="home">
@@ -328,7 +334,10 @@
           <button data-rmode="team2">👥 2대2</button>
           <button data-rmode="team4">👥 4대4</button>
         </div>
-        <div class="tiny" id="roomModeHint" style="margin:-4px 2px 8px">협동은 최대 2명까지만 들어올 수 있어요.</div>
+        <button id="btnRoomItems" class="itembtn rm off" type="button" aria-pressed="false">
+          <em>⚡</em><b>아이템전</b><span id="lblRoomItems">OFF</span>
+        </button>
+        <div class="tiny" id="roomModeHint" style="margin:8px 2px 8px">아이템전을 켜면 친선 · 협동 · 2대2 · 4대4 방에서도 아이템을 씁니다. 협동은 최대 2명까지 들어올 수 있어요.</div>
         <button id="btnRoomCreate" class="btn primary">방 만들기</button>
         <div class="field" style="margin-top:12px">
           <label for="inpRoomCode">방 코드로 참가</label>
@@ -765,8 +774,8 @@
   </div>
 
 </div>
-<script src="offline_api.js"></script>
 <script src="songs.js"></script>
+<script src="offline_api.js"></script>
 <script src="v6.js"></script>
 <script src="hub.js"></script>
 <script src="v7.js"></script>

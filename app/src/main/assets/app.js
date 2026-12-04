@@ -227,7 +227,8 @@
   const settings = {
     diff: 'normal', note: 'melody', play: 'solo', rival: 1,
     bpmTune: 0, offset: 0, speed: 1.0, volume: 0.8,
-    sfx: 0.85, dim: 0.18, noteSize: 1, laneGuide: true
+    sfx: 0.85, dim: 0.18, noteSize: 1, laneGuide: true,
+    items: false
   };
 
   /* The three save blobs live on the player's account (server), handed in by
@@ -280,6 +281,8 @@
     if (s.diff === 'hard') settings.diff = 'difficult';
     if (NOTE_MODES[s.note]) settings.note = s.note;
     if (PLAY_MODES[s.play]) settings.play = s.play;
+    if (typeof s.items === 'boolean') settings.items = s.items;
+    if (settings.play === 'item') settings.items = true;
     if (typeof s.rival === 'number') settings.rival = clamp(s.rival | 0, 0, 3);
     if (typeof s.bpmTune === 'number') settings.bpmTune = clamp(s.bpmTune, -20, 20);
     if (typeof s.offset === 'number') settings.offset = clamp(s.offset, -500, 500);
@@ -294,7 +297,8 @@
     lsSet(LS_SET, {
       diff: settings.diff, note: settings.note, play: settings.play, rival: settings.rival,
       bpmTune: settings.bpmTune, offset: settings.offset, speed: settings.speed, volume: settings.volume,
-      sfx: settings.sfx, dim: settings.dim, noteSize: settings.noteSize, laneGuide: settings.laneGuide
+      sfx: settings.sfx, dim: settings.dim, noteSize: settings.noteSize, laneGuide: settings.laneGuide,
+      items: !!settings.items
     });
   }
   const recKey = (song, note, diff) => song.id + '|' + note + '|' + diff;
@@ -571,6 +575,19 @@
     $$('#segRival button').forEach((b) => b.classList.toggle('on', (b.dataset.rival | 0) === settings.rival));
     const row = $('#rowRival');
     if (row) row.classList.toggle('show', settings.play === 'friendly');
+    const itemBtn = $('#btnItems');
+    if (itemBtn) {
+      const itemsOn = !!(settings.items || settings.play === 'item');
+      const playable = settings.play !== 'solo' && settings.play !== 'boss' && settings.play !== 'stress';
+      itemBtn.classList.toggle('on', itemsOn);
+      itemBtn.classList.toggle('off', !itemsOn);
+      itemBtn.setAttribute('aria-pressed', itemsOn ? 'true' : 'false');
+      itemBtn.disabled = false;
+      const lbl = $('#lblItems');
+      if (lbl) lbl.textContent = itemsOn ? 'ON' : 'OFF';
+      const rowItems = $('#rowItems');
+      if (rowItems) rowItems.classList.toggle('dim', !playable);
+    }
     const bpm = $('#rngBpm'), off = $('#rngOff'), vol = $('#rngVol');
     if (bpm) { bpm.value = String(settings.bpmTune); $('#lblBpm').textContent = (settings.bpmTune > 0 ? '+' : '') + settings.bpmTune; }
     if (off) { off.value = String(settings.offset); $('#lblOff').textContent = (settings.offset > 0 ? '+' : '') + settings.offset + 'ms'; }
@@ -614,6 +631,7 @@
     $$('#segPlay .mchip').forEach((b) => {
       b.addEventListener('click', () => {
         settings.play = b.dataset.play;
+        if (settings.play === 'item') settings.items = true;
         saveSettings(); syncSettingsUI();
         if (settings.play === 'boss') { show('boss'); renderBossGrid(); return; }
         if (settings.play === 'friendly') toast('친선전 · 아래에서 상대 강도를 골라요');
@@ -630,6 +648,16 @@
       });
     });
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    on('btnItems', () => {
+      const playable = settings.play !== 'solo' && settings.play !== 'boss' && settings.play !== 'stress';
+      const next = !(settings.items || settings.play === 'item');
+      settings.items = next;
+      if (next && !playable) settings.play = 'friendly';
+      if (settings.play === 'item' && !next) settings.play = 'friendly';
+      saveSettings(); syncSettingsUI(); renderSongList();
+      toast(next ? '아이템전 ON · 1대1 · 2대2 · 4대4 · 친선전 · 랭킹전에서 상점 아이템을 씁니다'
+                 : '아이템전 OFF · 아이템 없이 플레이해요');
+    });
     on('rngBpm', null);
     const bpm = $('#rngBpm');
     if (bpm) bpm.addEventListener('input', (e) => {
@@ -1581,7 +1609,7 @@
     if (song.src !== 'synth') Mp3.prime(song);
     loadChart(song).then((ok) => {
       if (!ok) { toast('채보를 불러오지 못했어요'); return; }
-      startGame(song, settings.diff, settings.note, { mode: settings.play });
+      startGame(song, settings.diff, settings.note, { mode: settings.play, items: !!(settings.items || settings.play === 'item') });
     });
   }
 
@@ -1603,6 +1631,7 @@
   function buildRound(opts) {
     const mode = (opts && opts.mode) || 'solo';
     const round = { mode: mode, rivals: [], mates: [], playerTeam: 0, boss: null, seed: hash32(G.song.id + '|' + mode + '|' + Date.now()) };
+    round.items = !!(opts && opts.items) || mode === 'item';
     const seed = round.seed;
     if (mode === 'ranked') {
       const skill = clamp(0.72 + clamp((progress.rp || 0) / 3000, 0, 1) * 0.24, 0.7, 0.97);
@@ -1745,7 +1774,7 @@
     G.grade = null; G.reward = '';
     G.item = { shield: 0, feverUntil: 0, auto: 0, autoCursor: 0, slowUntil: 0 };
     G.itemUsed = 0;
-    G.round = buildRound({ mode: mode, stage: opts && opts.stage });
+    G.round = buildRound({ mode: mode, stage: opts && opts.stage, items: opts && opts.items });
 
     if (G.round.boss) {
       const def = G.round.boss.def;
@@ -2121,7 +2150,7 @@
     if (!bar) return;
     const round = G.round;
     bar.innerHTML = '';
-    if (!round || round.mode !== 'item') { bar.classList.remove('show'); return; }
+    if (!round || !round.items) { bar.classList.remove('show'); return; }
     bar.classList.add('show');
     ITEMS.forEach((it) => {
       const n = (progress.items[it.id] || 0);
@@ -2142,7 +2171,7 @@
 
   function useItem(id) {
     const round = G.round;
-    if (!round || round.mode !== 'item' || !G.active || G.finished) return false;
+    if (!round || !round.items || !G.active || G.finished) return false;
     if ((progress.items[id] || 0) <= 0) { toast('상점에서 먼저 구매하세요'); return false; }
     progress.items[id]--;
     G.itemUsed = (G.itemUsed || 0) + 1;
@@ -3022,7 +3051,8 @@
 
   function resolveMatch(grade, acc) {
     const round = G.round;
-    const out = { mode: round ? round.mode : 'solo', win: true, detail: [], rp: 0, reward: '', boss: null, team: null };
+    const out = { mode: round ? round.mode : 'solo', win: true, detail: [], rp: 0, reward: '', boss: null, team: null,
+      items: !!(round && round.items) };
     if (!round) return out;
     if (round.mode === 'ranked' || round.mode === 'friendly' || round.mode === 'item') {
       const r = round.rivals[0];
@@ -3144,7 +3174,8 @@
           : mode === 'boss' ? 'STAGE ' + out.boss.def.stage + ' · ' + out.boss.def.title
           : mode === 'team2' ? '2대2 팀전' : mode === 'team4' ? '4대4 팀전'
           : mode === 'coop' ? '협동 모드 · 최대 2명'
-          : mode === 'item' ? '아이템전' : '친선전') + '</small>';
+          : mode === 'item' ? '아이템전' : '친선전') +
+          (out.items && mode !== 'item' ? ' · ⚡아이템전' : '') + '</small>';
       mo.appendChild(head);
       const xr = document.createElement('div');
       xr.className = 'xrow';
@@ -3157,7 +3188,7 @@
       const pos = document.createElement('div');
       pos.className = 'xrow';
       if (mode === 'ranked') pos.innerHTML = '<span>티어 ' + tierOf(progress.rp).name + '</span><span>RP ' + Math.round(progress.rp) + '</span>';
-      if (mode === 'item') pos.innerHTML = '<span>사용 아이템 ' + (G.itemUsed || 0) + '</span>';
+      if (out.items) pos.innerHTML = '<span>⚡ 아이템전 · 사용 아이템 ' + (G.itemUsed || 0) + '</span>';
       if (pos.children.length) mo.appendChild(pos);
     } else {
       mo.classList.remove('show');
