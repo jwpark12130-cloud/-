@@ -1827,6 +1827,11 @@
       G.chart = makeChart(song, diffKey, noteKey);
       if (!G.chart) { toast('채보를 아직 불러오지 못했어요 · 잠시 뒤 다시'); return false; }
     }
+    /* v8: tower stages ship their own generated chart (opts.chart) */
+    if (opts && opts.chart && opts.chart.notes && opts.chart.notes.length) {
+      G.chart = opts.chart;
+      if (!G.chart.end) G.chart.end = G.chart.notes[G.chart.notes.length - 1][0] + 2 || (song.dur || 60);
+    }
     G.notes = G.chart.notes.map((n) => (Array.isArray(n)
       ? { t: n[0], lane: n[1], hold: n[2] || 0, hit: false, state: 0 }
       : { t: n.t, lane: n.lane, hold: n.hold || 0, hit: false, state: 0 }));
@@ -3658,6 +3663,7 @@
       noteY: noteY, loadChart: loadChart, registerCustomSong: registerCustomSong,
       pressLane: pressLane, releaseLane: releaseLane, tryHit: tryHit, finish: finish,
       songNoteCount: songNoteCount, songsRef: SONGS,
+      geom: () => ({ W, H, laneW, receptorY, padLift, padH, dpr: DPR }),
       ui: { show: show, openModal: openModal, closeModal: closeModal }
     };
   }

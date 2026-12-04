@@ -1076,7 +1076,10 @@
      hit poses, so the art moves like the old vector rig did. */
   var ART_FILE = { haru: 'siwoo', mio: 'seojin', zero: 'doyun', yuri: 'harin', kai: 'hyunwoo',
     byeol: 'yuna', noa: 'taeyang', sera: 'chaewon', ren: 'jiho', arin: 'ara' };
-  function artFile(id) { return ART_FILE[id] || id; }
+  function artFile(id) {
+    var c = CHAR_BY_ID[id];
+    return ART_FILE[id] || (c && c.art) || id;
+  }
   function charArt(id, opts) {
     opts = opts || {};
     var c = CHAR_BY_ID[id];
@@ -1149,6 +1152,56 @@
   var TITLES = allTitles();
   var TITLE_BY_ID = {};
   TITLES.forEach(function (t) { TITLE_BY_ID[t.id] = t; });
+
+  /* ----------------------------------------------------------------------
+     v8 hook: characters, note skins and titles registered by a later module
+     (season characters, wave characters, the secret `유뷤무환`). Registered
+     characters live in the same roster as the original ten, so the pre-play
+     picker, the gameplay center character, abilities and dialogue all work
+     unchanged; `v8only` keeps the larger roster out of the v7 char sheet.
+     ---------------------------------------------------------------------- */
+  function registerCharacter(c) {
+    if (!c || !c.id) return null;
+    if (CHAR_BY_ID[c.id]) return CHAR_BY_ID[c.id];
+    var def = {
+      id: c.id, name: c.name || c.id, en: c.en || String(c.id).toUpperCase(),
+      gender: c.gender || 'f', stage: c.stage || 0, alias: c.alias || 'NEW FACE',
+      quote: c.quote || '리듬으로 말할게', c1: c.c1 || '#7c8cff', c2: c.c2 || '#ff5d9e',
+      hair: c.hair || '#2f2119', hair2: c.hair2 || '#4d3527', eye: c.eye || c.c1 || '#7c8cff',
+      jacket: c.jacket || '#2b3350', jacket2: c.jacket2 || '#39456b', ribbon: c.ribbon || c.c1 || '#7c8cff',
+      skin: c.skin || '#ffe0c9', skin2: c.skin2 || '#f6c8ab', style: c.style || 'f_long',
+      acc: c.acc || '', mouth: c.mouth || 'smile', shape: c.shape || 'prism', effect: c.effect || 'prism',
+      ability: c.ability || 'all', tilt: c.tilt || 0, art: c.art || '', v8only: !!c.v8only,
+      personality: c.personality, age: c.age, mbti: c.mbti, height: c.height,
+      genderLabel: c.genderLabel, season: c.season, tier7: c.tier7, hiddenTier: !!c.hiddenTier
+    };
+    CHARACTERS.push(def);
+    CHAR_BY_ID[def.id] = def;
+    PROFILES[def.id] = { personality: def.personality || '수수께끼 · 비밀스러움',
+      age: def.age || 18, mbti: def.mbti || 'ISTP', height: def.height || 170 };
+    var skin = { id: 'cn_' + def.id, name: '노트 · ' + def.name, rarity: 'rare', genre: '*',
+      shape: def.shape, c1: def.c1, c2: def.c2, glow: 22, desc: def.name + ' 전용 노트', char: def.id };
+    CHAR_NOTE_SKINS.push(skin);
+    var E = window.__rhythm;
+    if (E && E.noteSkins && !E.noteSkins.filter(function (s) { return s.id === skin.id; }).length) {
+      E.noteSkins.push(skin);
+    }
+    return def;
+  }
+  function registerNoteSkin(s) {
+    if (!s || !s.id) return null;
+    var E = window.__rhythm;
+    var list = (E && E.noteSkins) || [];
+    if (list.filter(function (x) { return x.id === s.id; }).length) return s;
+    list.push(s);
+    return s;
+  }
+  function registerTitle(t) {
+    if (!t || !t.id || TITLE_BY_ID[t.id]) return null;
+    TITLES.push(t);
+    TITLE_BY_ID[t.id] = t;
+    return t;
+  }
 
   /* ======================================================================
      3. PROGRESS
@@ -1481,7 +1534,7 @@
     var grid = $('#charGrid');
     if (!grid) return;
     var cc = $('#charCount');
-    if (cc) cc.textContent = Object.keys(v.chars).length + '/10';
+    if (cc) cc.textContent = Object.keys(v.chars).length + '/' + CHARACTERS.filter(function (c) { return !c.v8only; }).length;
     var eq = equippedChar();
     var vr = $('#charVariants');
     if (vr) {
@@ -1503,6 +1556,7 @@
     if (tokLine) tokLine.textContent = '🔮 각성 토큰 ' + fmt((v.tokens) || 0) + '개';
     grid.innerHTML = '';
     CHARACTERS.forEach(function (c) {
+      if (c.v8only) return;
       var owned = !!v.chars[c.id];
       var lv = levelOf(c.id), aw = isAwake(c.id);
       var card = document.createElement('button');
@@ -1565,6 +1619,7 @@
     if (!grid) return;
     grid.innerHTML = '';
     CHARACTERS.forEach(function (c) {
+      if (c.v8only) return;
       var owned = !!v.chars[c.id];
       var card = document.createElement('button');
       card.type = 'button';
@@ -4449,6 +4504,12 @@
     gachaState: function () { return { open: gachaShow.open, tier: gachaShow.tier, count: gachaShow.results.length }; },
     svgChar: svgChar,
     portrait: portrait,
+    charArt: charArt,
+    registerCharacter: registerCharacter,
+    registerNoteSkin: registerNoteSkin,
+    registerTitle: registerTitle,
+    abilities: ABILITY_DEFS,
+    maxLevel: MAX_LEVEL,
     p7: p7,
     get lastTags() { return lastTags; },
     set lastTags(v) { lastTags = v; },

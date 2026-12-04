@@ -1,8 +1,9 @@
 name: Build APK
 
 on:
-  push:
-    branches: [ main ]
+  # manual only: the maintainer builds & signs the release APK locally with the
+  # long-lived debug key (4debac50…), so a push must not publish a differently
+  # signed APK over an existing release.
   workflow_dispatch:
 
 permissions:
@@ -58,33 +59,33 @@ jobs:
           set -euo pipefail
           ls -lh app/build/outputs/apk/debug/
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/ubimuhwan-rhythm-v7.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk out/ubimuhwan-rhythm-v8.0.apk
           ls -l out/
-          sha256sum out/ubimuhwan-rhythm-v7.0.apk | tee out/ubimuhwan-rhythm-v7.0.apk.sha256
+          sha256sum out/ubimuhwan-rhythm-v8.0.apk | tee out/ubimuhwan-rhythm-v8.0.apk.sha256
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ubimuhwan-rhythm-apk
-          path: out/ubimuhwan-rhythm-v7.0.apk
+          path: out/ubimuhwan-rhythm-v8.0.apk
           if-no-files-found: error
           compression-level: 0
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v7.0
-          name: 유뷤무환 리듬게임 APK v7.0
+          tag_name: v8.0
+          name: 유뷤무환 리듬게임 APK v8.0
           body: |
-            유뷤무환 리듬 마스터 v7.0 안드로이드 APK
+            유뷤무환 리듬 마스터 v8.0 안드로이드 APK
 
             - 완전 오프라인: 33곡 + 33챠트 + 자작곡 스튜디오가 앱 안에 들어 있어 인터넷 없이 실행됩니다.
             - 계정은 기기 안에 저장되고(닉네임 + 4자리 PIN, 프로필 여러 개), 랭킹은 내 기록 + AI 라이벌로 채워집니다.
             - 방 대전(친선·협동·2대2·4대4)은 AI 봇을 채워 바로 시작할 수 있습니다.
-            - 설치: 휴대폰에서 아래 `ubimuhwan-rhythm-v7.0.apk`를 내려받아 열고, "출처를 알 수 없는 앱 설치 허용"만 켜 주면 됩니다.
+            - 설치: 휴대폰에서 아래 `ubimuhwan-rhythm-v8.0.apk`를 내려받아 열고, "출처를 알 수 없는 앱 설치 허용"만 켜 주면 됩니다.
 
             Build: ${{ github.sha }}
-          files: out/ubimuhwan-rhythm-v7.0.apk
+          files: out/ubimuhwan-rhythm-v8.0.apk
           fail_on_unmatched_files: true
           draft: false
           prerelease: false
