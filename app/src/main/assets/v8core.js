@@ -346,6 +346,16 @@
     save();
     return { ok: true, reward: reward.reward, level: lv };
   }
+  function grantSkin(v, id) {
+    if (!v || !id) return false;
+    v.charSkin = v.charSkin || {};
+    v.charSkin[id] = true;
+    var cid = null;
+    if (id.indexOf('season_skin_') === 0) cid = 'season_' + id.slice('season_skin_'.length);
+    else if (id === 'skin_hidden_ubimuhwan') cid = 'ubimuhwan';
+    if (cid) v.charSkin['hanbok_' + cid] = true;   /* a special skin is worn as the outfit variant */
+    return true;
+  }
   function grantSeasonReward(r, info) {
     var p = progress(), st = s8(), v = v7() && v7().p7();
     if (!p || !st) return false;
@@ -353,7 +363,7 @@
     if (r.kind === 'gems') { p.gems = (p.gems || 0) + (r.amount || 0); }
     else if (r.kind === 'item') { p.items = p.items || {}; p.items.shield = (p.items.shield || 0) + 1; }
     else if (r.kind === 'char') { if (v) v.chars[r.id || info.charId] = true; st.season.charEq = r.id || info.charId; }
-    else if (r.kind === 'skin') { if (v) v.charSkin[r.id || info.skinId] = true; }
+    else if (r.kind === 'skin') { if (v) grantSkin(v, r.id || info.skinId); }
     else if (r.kind === 'noteskin') { p.noteSkins[r.id || info.noteSkinId] = true; }
     else if (r.kind === 'title') { st.titles[r.id || ('season_' + info.key + '_75')] = true; }
     return true;
@@ -470,6 +480,17 @@
       multi: multi, tower: { kind: kind, floor: floor, stage: stage }, difficulty: towerDifficulty(kind, floor, stage),
       overCrazy: skin
     };
+    /* 1F keeps the original eleven boss stages (their art, colour and HP) */
+    if (!skin && floor === 1) {
+      var E = api();
+      var base = E && E.bosses ? E.bosses.filter(function (b) { return b.stage === stage && !b.tower; })[0] : null;
+      if (base) {
+        def.name = base.name; def.art = base.art; def.color = base.color; def.hp = base.hp;
+        def.atk = base.atk; def.every = base.every; def.call = base.call;
+        def.note = base.note; def.multi = base.multi || null;
+        if (base.cname) def.name = base.cname + ' · ' + base.title;
+      }
+    }
     towerDefs[key] = def;
     return def;
   }
@@ -511,7 +532,7 @@
     if (kind === 'skin' && floor === TOWER_FLOORS && stage === TOWER_STAGES && !st.ubimuhwanSkin) {
       st.ubimuhwanSkin = true;
       var sv2 = v7() && v7().p7();
-      if (sv2) sv2.charSkin['skin_hidden_ubimuhwan'] = true;
+      if (sv2) { sv2.charSkin['skin_hidden_ubimuhwan'] = true; sv2.charSkin['hanbok_ubimuhwan'] = true; }
       out.secret = 'skin_any';
     }
     if (stage === TOWER_STAGES && towerFloorCleared(kind, floor)) {
@@ -534,7 +555,7 @@
       if (kind === 'skin' && floor === TOWER_FLOORS) {
         st.ubimuhwanSkin = true;
         var v2 = v7() && v7().p7();
-        if (v2) v2.charSkin['skin_hidden_ubimuhwan'] = true;
+        if (v2) { v2.charSkin['skin_hidden_ubimuhwan'] = true; v2.charSkin['hanbok_ubimuhwan'] = true; }
         out.secret = 'skin';
       }
     }
@@ -865,7 +886,7 @@
       } else if (type === 'skin' || type === 'holiday') {
         var sid = item.id;
         if (V && V.charSkin[sid]) { dup = true; p.gems = (p.gems || 0) + 30; }
-        else if (V) { V.charSkin[sid] = true; }
+        else if (V) { grantSkin(V, sid); }
       } else {
         if (p.noteSkins[item.id]) { dup = true; p.gems = (p.gems || 0) + 30; }
         else p.noteSkins[item.id] = true;
