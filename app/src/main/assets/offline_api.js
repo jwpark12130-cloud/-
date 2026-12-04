@@ -320,6 +320,38 @@
     });
     return best;
   }
+  /* ------------------------------------------------------------- season ---
+     Four-month seasons (Jan–Apr, May–Aug, Sep–Dec).  Seasonal RP starts again
+     the first time an account is seen inside a new season id. */
+  function seasonAt(ts) {
+    var d = new Date(ts || Date.now());
+    var y = d.getFullYear(), m = d.getMonth();            /* 0-11 */
+    var idx = Math.floor(m / 4) + 1;                      /* 1..3 */
+    var startM = (idx - 1) * 4;
+    var start = new Date(y, startM, 1, 0, 0, 0, 0).getTime();
+    var end = new Date(y, startM + 4, 1, 0, 0, 0, 0).getTime();
+    var label = idx === 1 ? '1–4월' : idx === 2 ? '5–8월' : '9–12월';
+    return {
+      id: y + '-S' + idx, name: 'SEASON ' + y + '-S' + idx, label: y + '년 ' + label,
+      start: Math.floor(start / 1000), end: Math.floor(end / 1000),
+      daysLeft: Math.max(0, Math.ceil((end - Date.now()) / 86400000))
+    };
+  }
+  function ensureSeason() {
+    load();
+    var s = seasonAt();
+    var dirty = false;
+    db.users.forEach(function (u) {
+      if (u.season !== s.id) { u.season = s.id; u.seasonBase = u.rp || 0; dirty = true; }
+    });
+    if (dirty) save();
+    return s;
+  }
+  function seasonRp(u) {
+    if (!u) return 0;
+    return Math.max(0, (u.rp || 0) - (u.seasonBase || 0));
+  }
+
   function bestScore(u) {
     var m = 0;
     (u.scores || []).forEach(function (s) { if (s.score > m) m = s.score; });
@@ -528,19 +560,15 @@
 
   function localLeaderboard(q) {
     var by = queryParam(q, 'by') === 'score' ? 'score' : 'rp';
+    var season = ensureSeason();
     var rows = [];
-    RIVALS.forEach(function (r) {
-      if (by === 'score' && !r.best) return;
-      rows.push({
-        id: r.id, nickname: r.name, rp: r.rp, tier: tierOf(r.rp),
-        score: r.best, games: by === 'score' ? Math.round(r.games * 0.9) : r.games, song: ''
-      });
-    });
+    /* only this device's real accounts — AI rivals never enter a ranking */
     db.users.forEach(function (u) {
       var best = bestScore(u);
       if (by === 'score' && !best) return;
+      var srp = seasonRp(u);
       rows.push({
-        id: u.id, nickname: u.nickname, rp: u.rp, tier: tierOf(u.rp),
+        id: u.id, nickname: u.nickname, rp: srp, tier: tierOf(srp),
         score: best, games: by === 'score' ? u.scores.length : u.plays, song: ''
       });
     });
@@ -548,7 +576,7 @@
       if (by === 'score') return (b.score - a.score) || (b.games - a.games);
       return (b.rp - a.rp) || (b.games - a.games);
     });
-    return [200, { ok: true, rows: rows.slice(0, 25) }];
+    return [200, { ok: true, season: season, rows: rows.slice(0, 25) }];
   }
 
   function apiLeaderboard(q) {
@@ -569,22 +597,23 @@
           rows.push({ id: u.id, uid: String(u.id), nickname: u.nickname, rp: u.rp, tier: tierOf(u.rp), score: best, games: u.scores.length, song: '', mine: true });
         });
         rows.sort(function (a, b) { return (b.score - a.score) || (b.games - a.games); });
-        return [200, { ok: true, live: true, rows: rows.slice(0, 25) }];
+        return [200, { ok: true, live: true, season: seasonAt(), rows: rows.slice(0, 25) }];
       });
     }, function () { return localLeaderboard(q); });
   }
 
   function localSongLeaderboard(key) {
     var rows = [];
+    var season = ensureSeason();
+    var since = season.start;   /* seasonal: only runs from this season count */
     db.users.forEach(function (u) {
-      var b = bestOnSong(u, key);
+      var b = bestOnSongSince(u, key, since);
       if (!b) return;
       rows.push({
         nickname: u.nickname, score: b.score, acc: round1(b.acc), grade: b.grade,
         diff: b.diff, note: b.note, combo: b.combo, at: b.at, mine: true
       });
     });
-    RIVALS.forEach(function (r) { rows.push(rivalSong(r, key)); });
     rows.sort(function (a, b) { return (b.score - a.score) || (a.at - b.at); });
     var info = songInfo(key);
     var title = info ? info.title : '';
@@ -594,7 +623,19 @@
         for (var j = 0; j < arr.length; j++) if (arr[j].song === key && arr[j].title) { title = arr[j].title; break; }
       }
     }
-    return [200, { ok: true, song: key, title: title, total: rows.length, rows: rows.slice(0, 25) }];
+    return [200, { ok: true, season: season, song: key, title: title, total: rows.length, rows: rows.slice(0, 25) }];
+  }
+
+  function bestOnSongSince(u, key, since) {
+    var arr = (u && u.scores) || [];
+    var best = null;
+    for (var i = 0; i < arr.length; i++) {
+      var s = arr[i];
+      if (s.song !== key) continue;
+      if (since && (s.at || 0) < since) continue;
+      if (!best || s.score > best.score) best = s;
+    }
+    return best;
   }
 
   function apiSongLeaderboard(rawKey, headers) {
@@ -621,7 +662,7 @@
             };
           });
           var info = songInfo(key);
-          return [200, { ok: true, live: true, song: key, title: info ? info.title : '', total: rows.length, rows: rows }];
+          return [200, { ok: true, live: true, season: seasonAt(), song: key, title: info ? info.title : '', total: rows.length, rows: rows }];
         });
     }, function () { return localSongLeaderboard(key); });
   }
@@ -1224,18 +1265,11 @@
 
   function localChatSend(u, charId, text, room) {
     var m = chatPush(u.id, u.nickname, charId, text, room);
-    /* an AI rival answers now and then so the offline lobby feels alive */
-    var reply = null;
-    if (Math.random() < 0.55) {
-      var r = RIVALS[Math.floor(Math.random() * RIVALS.length)];
-      var line = CHAT_LINES[Math.floor(Math.random() * CHAT_LINES.length)];
-      reply = chatPush(-1 - Math.floor(Math.random() * 9), r.name, CHAT_CHAR[Math.floor(Math.random() * CHAT_CHAR.length)],
-        line, room, now() + 1);
-    }
+    /* v7.5: no AI ever talks in chat — only real players' messages are stored */
     save();
     return [200, { ok: true, offline: true,
       message: { id: m.id, nickname: m.nick, char_id: m.char, message: m.text, at: m.at, mine: true },
-      reply: reply ? { id: reply.id, nickname: reply.nick, char_id: reply.char, message: reply.text, at: reply.at, mine: false } : null }];
+      reply: null }];
   }
 
   function apiChatSend(body, headers) {

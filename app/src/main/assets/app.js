@@ -1295,7 +1295,11 @@
     if (pads) pads.style.height = padH + 'px';
     const bar = document.getElementById('itemBar');
     if (bar) bar.style.setProperty('--padH', padH + 'px');
-    receptorY = H - padH - 12;
+    /* v7.5 touch fix: the judgement line sits at the middle of the pad row, so
+       the note lands exactly where the thumb rests. It used to sit one pad-height
+       above the pads — a tap at the pad letters was ~70px (≈0.19s at 1x) late and
+       read as a broken touch. */
+    receptorY = H - padH * 0.5;
     laneW = W / 4;
   }
 
@@ -1775,6 +1779,7 @@
     G.lastFrame = 0;
     G.speedMul = 1; G.speedTarget = 1; G.shake = 0; G.fog = 0; G.holdDraws = 0;
     G.scrollDist = 0; G.pxPerSec = 0; G.dtLast = 0; G.scrollT = undefined;
+    G.leadIn = 0; G.audioStarted = false;
     G.grade = null; G.reward = '';
     G.item = { shield: 0, feverUntil: 0, auto: 0, autoCursor: 0, slowUntil: 0 };
     G.itemUsed = 0;
@@ -1843,11 +1848,30 @@
       G.startPerf = perfNow();
       G.scrollT = undefined;
       G.playStarted = true;
-      G.time = 0;
-      startSongAudio(song);
-      if (G.mode === 'mp3') scheduleMp3Fallback();
+      /* v7.5 note-entry fix: many charts (every piano song, the boss charts …)
+         have their first note at t = 0. With the clock at 0 that note popped into
+         existence halfway down the stage — and was judged late or missed before
+         the player could move. The scroll clock now starts one fall-time early:
+         the first note enters at the TOP edge, slides down through the lead-in,
+         and the audio starts exactly when the clock reaches 0. */
+      G.leadIn = leadInFor();
+      G.time = -G.leadIn;
+      G.audioStarted = false;
     });
     return true;
+  }
+
+  /* how long notes fall before the song clock reaches 0 */
+  function leadInFor() {
+    const speed = (G.renderSpeed || 1) * (G.speedMul || 1);
+    const fallTime = 1.55 / Math.max(0.2, speed);
+    let first = fallTime;
+    for (let i = 0; i < G.notes.length; i++) {
+      if (G.notes[i].t < first) first = G.notes[i].t;
+      if (G.notes[i].t <= 0) { first = 0; break; }
+    }
+    const need = fallTime - Math.max(0, Math.min(first, fallTime));
+    return clamp(Math.max(0.35, need), 0.35, 3.2);
   }
 
   /* the song starts only when the countdown is over */
@@ -2220,7 +2244,24 @@
 
     if (!G.paused) {
       if (G.playStarted) {
-        G.time = songTime();
+        if (!G.audioStarted) {
+          /* lead-in: the stage clock runs from -leadIn up to 0 on the wall clock */
+          const lt = (perfNow() - G.startPerf) / 1000 - (G.leadIn || 0);
+          if (lt >= 0) {
+            G.audioStarted = true;
+            G.time = 0;
+            G.startPerf = perfNow();
+            G.scrollT = undefined;
+            startSongAudio(G.song);
+            if (G.mode === 'mp3') scheduleMp3Fallback();
+          } else {
+            G.time = lt;
+          }
+        } else {
+          const nt = songTime();
+          /* a stale audio clock must never drag the playhead backwards */
+          if (nt >= G.time - 0.35) G.time = nt;
+        }
         update(dt);
       }
     }
@@ -2372,12 +2413,9 @@
       ctx2d.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
     }
 
-    const bg = ctx2d.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#080a14');
-    bg.addColorStop(0.55, '#05060c');
-    bg.addColorStop(1, '#0a0916');
-    ctx2d.fillStyle = bg;
-    ctx2d.fillRect(-6, -6, W + 12, H + 12);
+    /* v7.5: the opaque backdrop lives in CSS (.stage) so the centre-stage
+       character can stand *behind* this canvas. The lanes, notes and judgement
+       line stay 100% crisp because nothing is drawn above the canvas. */
 
     if (skin) {
       const sg = ctx2d.createRadialGradient(W / 2, receptorY, 20, W / 2, receptorY, H);
@@ -3244,7 +3282,8 @@
   function pauseGame() {
     if (!G.active || G.paused || G.finished) return;
     G.paused = true;
-    G.pauseAt = G.mode === 'mp3' ? Mp3.time() : G.time;
+    /* during the lead-in nothing is playing yet, so the stage clock is the truth */
+    G.pauseAt = (G.audioStarted && G.mode === 'mp3') ? Mp3.time() : G.time;
     Sound.stop();
     if (G.mode === 'yt') YT.pause();
     if (G.mode === 'mp3') Mp3.pause();
@@ -3265,6 +3304,11 @@
     const gameScreen = document.getElementById('scrGame');
     if (gameScreen) gameScreen.classList.remove('paused');
     G.lastFrame = 0;
+    if (!G.audioStarted) {
+      /* paused inside the lead-in: carry on from the same spot */
+      G.startPerf = perfNow() - (G.time + (G.leadIn || 0)) * 1000;
+      return;
+    }
     if (G.mode === 'yt') {
       YT.resume();
     } else if (G.mode === 'mp3') {
@@ -3276,6 +3320,7 @@
     stopAll();
     G.active = false;
     G.paused = false;
+    try { if (window.__v7 && window.__v7.hideCenterChar) window.__v7.hideCenterChar(); } catch (e) {}
     document.getElementById('pauseVeil').classList.remove('show');
     const gsEl = document.getElementById('scrGame');
     if (gsEl) gsEl.classList.remove('paused');
@@ -3297,6 +3342,9 @@
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
         const lane = laneFromClientX(e.clientX);
+        /* v7.5: capture the pointer so a fast two-thumb tap that slips a few
+           pixels can never lose its pointerup (the note would stay "held") */
+        try { stage.setPointerCapture(e.pointerId); } catch (e2) {}
         G.pointerHeld.set(e.pointerId, lane);
         pressLane(lane);
       }, { passive: false });
@@ -3310,8 +3358,23 @@
         }
         if (!stillHeld) releaseLane(lane);
       };
+      stage.addEventListener('pointerup', up);
+      stage.addEventListener('pointercancel', up);
+      stage.addEventListener('lostpointercapture', up);
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', up);
+      /* Android WebView safety net: if a touch is cancelled by the system (an
+         incoming call, a gesture, the app going background) pointer events can
+         stop mid-flight. Drop every held lane instead of sticking. */
+      const dropAll = () => {
+        if (!G.pointerHeld.size) return;
+        const lanes = new Set();
+        G.pointerHeld.forEach((l) => lanes.add(l));
+        G.pointerHeld.clear();
+        lanes.forEach((lane) => { if (!G.keyHeld[lane]) releaseLane(lane); });
+      };
+      stage.addEventListener('touchend', (e) => { if (!e.touches || e.touches.length === 0) dropAll(); }, { passive: true });
+      stage.addEventListener('touchcancel', dropAll, { passive: true });
       stage.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
@@ -3415,6 +3478,7 @@
     window.addEventListener('resize', layout);
     window.__rhythm = {
       game: G, songs: SONGS, settings: settings, start: startGame, finish: finish,
+      quit: quitGame,
       now: songTime, pause: pauseGame, resume: resumeGame, accuracy: accuracy,
       makeChart: makeChart, sound: Sound, mp3: Mp3, judge: JUDGE, setSpeed: setSpeed,
       speedStr: speedStr, chartData: CHART_DATA, holdGeom: holdGeom,

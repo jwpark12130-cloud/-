@@ -60,19 +60,35 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setSupportZoom(false);
         s.setTextZoom(100);
+        // target="_blank" links (YouTube · Suno) must become a new-window request
+        // so onCreateWindow below can hand them to the system browser instead of
+        // replacing the game inside this WebView.
+        s.setSupportMultipleWindows(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri url = request.getUrl();
+                Uri url = request == null ? null : request.getUrl();
                 String scheme = url == null ? null : url.getScheme();
                 if (scheme == null) return false;
-                if (scheme.equals("file")) return false; // keep the app inside the WebView
-                // Anything pointed outward opens in the user's browser, not inside the app.
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, url));
-                } catch (Exception ignored) {
+                if (scheme.equals("file") || scheme.equals("about")) return false; // stay in the app
+                if (scheme.equals("http") || scheme.equals("https") || scheme.equals("mailto") || scheme.equals("tel")) {
+                    openExternal(url);
+                    return true;
                 }
+                return false;
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url == null) return false;
+                Uri uri = Uri.parse(url);
+                String scheme = uri.getScheme();
+                if (scheme == null) return false;
+                if (scheme.equals("file") || scheme.equals("about")) return false;
+                openExternal(uri);
                 return true;
             }
 
@@ -85,6 +101,34 @@ public class MainActivity extends Activity {
 
         // Needed for <input type="file"> (the game's song picker), plus fullscreen handling.
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture,
+                                          android.os.Message resultMsg) {
+                // a target="_blank" link: try to resolve it in a throw-away WebView and
+                // send it to the system (YouTube app / Chrome) — never a second in-app page
+                WebView probe = new WebView(MainActivity.this);
+                probe.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+                        openExternal(request == null ? null : request.getUrl());
+                        v.destroy();
+                        return true;
+                    }
+
+                    @Override
+                    @SuppressWarnings("deprecation")
+                    public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                        if (url != null) openExternal(Uri.parse(url));
+                        v.destroy();
+                        return true;
+                    }
+                });
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(probe);
+                resultMsg.sendToTarget();
+                return true;
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                              FileChooserParams params) {
@@ -109,6 +153,18 @@ public class MainActivity extends Activity {
             webView.loadUrl(GAME_URL);
         } else {
             webView.restoreState(savedInstanceState);
+        }
+    }
+
+    /** Open http(s) · mailto · tel links outside the game (YouTube, Suno, mail …). */
+    private void openExternal(Uri url) {
+        if (url == null) return;
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, url);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception ignored) {
+            // no app can handle it — keep the game untouched
         }
     }
 

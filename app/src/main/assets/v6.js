@@ -573,7 +573,39 @@
     }, 5000);
   }
 
-  var studio = { spec: null, song: null, blobUrl: null, wavBlob: null, raf: 0 };
+  var studio = { spec: null, song: null, blobUrl: null, wavBlob: null, raf: 0, tts: {}, spoken: {} };
+
+  /* ---- v7.5 · 가사 TTS + 노래방 싱크 -----------------------------------
+     The melody is always the real synthesized WAV.  Optionally each lyric line
+     is also read out by the device voice (speechSynthesis) in time with the
+     audio, and the line being sung is highlighted like karaoke.  Everything is
+     feature-detected: a WebView without speechSynthesis (or a headless test
+     browser) simply stays silent instead of throwing. */
+  function ttsSupported() {
+    try { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); } catch (e) { return false; }
+  }
+  function ttsOn() {
+    var cb = $('#stTts');
+    return !!(cb && cb.checked);
+  }
+  function ttsStop() {
+    if (!ttsSupported()) return;
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    studio.spoken = {};
+  }
+  function ttsSay(text) {
+    if (!ttsSupported() || !text) return false;
+    try {
+      var u = new window.SpeechSynthesisUtterance(String(text).slice(0, 180));
+      u.lang = 'ko-KR';
+      u.rate = 0.98;
+      u.pitch = 1.06;
+      u.volume = 1;
+      window.speechSynthesis.speak(u);
+      return true;
+    } catch (e) { return false; }
+  }
+
 
   function readStudioSpec() {
     var title = ($('#stTitle').value || '').trim() || '나의 자작곡';
@@ -636,8 +668,24 @@
     if (box) {
       var t = au.currentTime;
       var idx = -1;
-      studio.res.lyrics.forEach(function (ln, i) { if (ln[0] <= t + 0.15) idx = i; });
-      $$('#studioLyrics .ln').forEach(function (el, i) { el.classList.toggle('on', i === idx); });
+      var lines = studio.res.lyrics || [];
+      lines.forEach(function (ln, i) { if (ln[0] <= t + 0.15) idx = i; });
+      $$('#studioLyrics .ln').forEach(function (el, i) {
+        el.classList.toggle('on', i === idx);
+        if (i === idx) {
+          var from = lines[i][0];
+          var to = (i + 1 < lines.length) ? lines[i + 1][0] : Math.max(from + 1.2, (studio.res.dur || from + 2));
+          var prog = Math.max(0, Math.min(1, (t - from) / Math.max(0.4, to - from)));
+          el.style.setProperty('--k', prog.toFixed(3));
+        } else {
+          el.style.removeProperty('--k');
+        }
+      });
+      /* optional voice: read each line when its turn comes */
+      if (idx >= 0 && au.playing && ttsOn() && ttsSupported() && !studio.spoken[idx]) {
+        studio.spoken[idx] = 1;
+        ttsSay(lines[idx][1]);
+      }
     }
     if (!au.paused && !au.ended) studio.raf = requestAnimationFrame(karaokeLoop);
   }
@@ -1217,11 +1265,23 @@
       renderPlaylists();
       loadShared();
     });
-    on('btnStudioClose', function () { closeModal('modalStudio'); var au = $('#studioAudio'); if (au) au.pause(); });
+    on('btnStudioClose', function () {
+      closeModal('modalStudio');
+      var au = $('#studioAudio'); if (au) au.pause();
+      ttsStop();
+    });
     on('btnStudioListen', function () {
       var res = buildStudio(false);
       var au = $('#studioAudio');
-      if (au && res) { au.play().then(function () { karaokeLoop(); }).catch(function () {}); }
+      studio.spoken = {};
+      ttsStop();
+      if (au && res) {
+        au.play().then(function () { karaokeLoop(); }).catch(function () {});
+        if (ttsOn() && ttsSupported()) {
+          var note = $('#stTtsNote');
+          if (note) note.textContent = '🎤 TTS 준비됨 · 기기 음성으로 멜로디에 맞춰 가사를 읽어줘요. 진짜 보컬은 Suno에서 만들 수 있어요.';
+        }
+      }
     });
     on('btnStudioPlay', function () { playStudioSong(); });
     on('btnStudioDownload', function () {

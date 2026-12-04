@@ -11,6 +11,16 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- ==================== LOADING SPLASH (v7.5) ==================== -->
+<div id="v7Splash" role="status" aria-live="polite" aria-label="Uvimmuwan beat 불러오는 중">
+  <div class="v7sp-in">
+    <div class="v7sp-key" aria-hidden="true">🎹</div>
+    <h1>Uvimmuwan beat<span>RHYTHM PRISM</span></h1>
+    <div class="v7sp-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="v7sp-bar" aria-hidden="true"><b></b></div>
+    <p id="v7SpMsg">리듬 엔진 &amp; 곡 데이터 불러오는 중...</p>
+  </div>
+</div>
 <div id="app">
   <div class="fx" aria-hidden="true">
     <span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span>
@@ -86,7 +96,8 @@
     <div class="home">
       <div class="ucard">
         <div class="av" id="userAv">♪</div>
-        <div class="un"><b id="userName">-</b><small><span class="tier" id="tierChip">BRONZE III</span> <span id="rpVal">0 RP</span></small></div>
+        <div class="un"><b id="userName">-</b><small><span class="tier" id="tierChip">BRONZE III</span> <span id="rpVal">0 RP</span></small>
+          <small class="season-chip" id="seasonChip">🏁 SEASON</small></div>
         <span class="gem2">💎 <b id="gemCount">0</b></span>
       </div>
 
@@ -106,6 +117,12 @@
         <div class="hstat">보스 클리어<b id="statBoss">0/10</b></div>
         <div class="hstat">티어<b id="statTier">BRONZE</b></div>
       </div>
+
+      <a id="linkYoutube" class="ytlink"
+         href="https://www.youtube.com/@%EC%9C%A0%EB%B7%B4%EB%AC%B4%ED%99%9811"
+         target="_blank" rel="noopener noreferrer">
+        <span aria-hidden="true">📺</span><b>유뷤무환 유튜브</b><i>구독하러 가기 ↗</i>
+      </a>
 
       <div class="sect">플레이 <b id="homeNoteTag">멜로디 · NORMAL</b></div>
       <div class="tiles">
@@ -521,7 +538,8 @@
   <div id="modalRank" class="modal">
     <div class="sheet">
       <h3>🏆 랭킹 순위표</h3>
-      <p class="sub">로그인한 모든 플레이어의 실시간 순위입니다.</p>
+      <p class="sub">로그인한 실제 플레이어만 나오는 순위표입니다. AI는 순위에 참여하지 않아요.</p>
+      <div class="lb-season" id="lbSeason">🏁 시즌</div>
       <div class="lb-head" id="lbTabs">
         <button data-lb="rp" class="on">RP · 티어</button>
         <button data-lb="score">최고 점수</button>
@@ -730,6 +748,14 @@
           <button id="btnStudioShare" class="btn">🌐 공유</button>
           <button id="btnStudioSave" class="btn">💾 저장</button>
         </div>
+        <div class="studio-tts">
+          <label class="studio-tts-toggle"><input id="stTts" type="checkbox" checked>
+            <span>🎤 가사 음성(TTS)으로 멜로디에 맞춰 읽어주기</span></label>
+          <div class="tiny" id="stTtsNote">가사를 멜로디 반주에 맞춰 읽어주고, 지금 부르는 줄을 노래방처럼 표시해요. 진짜 노래(보컬)는 아래 Suno 링크에서 만들 수 있어요.</div>
+        </div>
+        <a id="linkSuno" class="ytlink sunolink" href="https://suno.com" target="_blank" rel="noopener noreferrer">
+          <span aria-hidden="true">🎵</span><b>Suno(suno.com)에서 보컬곡 만들기</b><i>만든 MP3는 내 노래 불러오기로 ↗</i>
+        </a>
         <div class="studio-status" id="studioStatus">아직 만든 곡이 없어요 · 제목과 가사를 넣고 미리 듣기를 눌러보세요.</div>
         <audio id="studioAudio" controls playsinline class="studio-audio"></audio>
         <div class="studio-lyrics" id="studioLyrics"></div>

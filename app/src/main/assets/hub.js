@@ -274,6 +274,26 @@
   }
 
   /* --------------------------------------------------------------- home -- */
+  /* ------------------------------------------------------------- season --
+     Four-month seasons shared by the home header, the ranking table and the
+     server (YYYY-S1 Jan–Apr · S2 May–Aug · S3 Sep–Dec). */
+  function seasonNow(ts) {
+    var d = new Date(ts || Date.now());
+    var y = d.getFullYear(), m = d.getMonth();
+    var idx = Math.floor(m / 4) + 1;
+    var startM = (idx - 1) * 4;
+    var end = new Date(y, startM + 4, 1, 0, 0, 0, 0).getTime();
+    var label = idx === 1 ? '1–4월' : idx === 2 ? '5–8월' : '9–12월';
+    return { id: y + '-S' + idx, name: 'SEASON ' + y + '-S' + idx,
+             label: y + '년 ' + label,
+             daysLeft: Math.max(0, Math.ceil((end - Date.now()) / 86400000)) };
+  }
+  function seasonLine(s) {
+    s = s || seasonNow();
+    return s.name + ' · ' + s.label + ' · 초기화까지 D-' + s.daysLeft;
+  }
+  window.RhythmSeason = seasonNow;
+
   function enterHome(withEngine) {
     screen('home');
     paintHome();
@@ -296,6 +316,12 @@
     var chip = $('#tierChip');
     if (chip) chip.textContent = (window.RhythmEngine ? window.RhythmEngine.api.tierOf(rp).name : tiers[ti] + ' III');
     $('#rpVal').textContent = Math.round(rp) + ' RP';
+    var schip = $('#seasonChip');
+    if (schip) {
+      var sn = seasonNow();
+      schip.textContent = '🏁 ' + sn.name + ' · D-' + sn.daysLeft;
+      schip.title = '4개월 시즌 · ' + sn.label + ' · 시즌이 바뀌면 RP 순위가 초기화됩니다';
+    }
     $('#statPlays').textContent = String(stats.plays || 0);
     $('#statPerfects').textContent = fmt(stats.perfects || 0);
     $('#statCombo').textContent = String(maxCombo() || 0);
@@ -432,10 +458,13 @@
   function loadRanking() {
     var box = $('#lbBody');
     box.innerHTML = '<div class="lb-empty">불러오는 중…</div>';
+    var seasonBox = document.getElementById('lbSeason');
+    if (seasonBox) seasonBox.textContent = '🏁 ' + seasonLine();
     api('leaderboard?by=' + lbMode).then(function (r) {
       if (!r.ok) { box.innerHTML = '<div class="lb-empty">순위를 불러오지 못했어요</div>'; return; }
+      if (seasonBox && r.season) seasonBox.textContent = '🏁 ' + seasonLine(r.season);
       var rows = r.rows || [];
-      if (!rows.length) { box.innerHTML = '<div class="lb-empty">아직 기록이 없어요.<br>첫 곡을 플레이해 순위를 남겨보세요!</div>'; return; }
+      if (!rows.length) { box.innerHTML = '<div class="lb-empty">이번 시즌 기록이 아직 없어요.<br>첫 곡을 플레이해 순위를 남겨보세요!</div>'; return; }
       box.innerHTML = '';
       rows.forEach(function (row, i) {
         var el = document.createElement('div');
@@ -1369,6 +1398,23 @@
     nickEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') authSubmit(); });
   }
 
+  /* ---- v7.5 loading splash ---------------------------------------------
+     The splash is in the HTML so it is on screen from the first paint; it goes
+     away once the session restore has settled (or after 4s at the very latest,
+     so it can never block the app or a test). */
+  var splashT0 = (window.performance && performance.now) ? performance.now() : Date.now();
+  function hideSplash() {
+    var el = document.getElementById('v7Splash');
+    if (!el || el.__done) return;
+    el.__done = true;
+    var now = (window.performance && performance.now) ? performance.now() : Date.now();
+    var wait = Math.max(0, 950 - (now - splashT0));
+    setTimeout(function () {
+      el.classList.add('out');
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 460);
+    }, wait);
+  }
+
   function start() {
     var files = $('#fileSong'), fileAdd = $('#fileAdd');
     if (files) files.addEventListener('change', function () { handleFile(files.files[0], 'upload'); });
@@ -1377,13 +1423,17 @@
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) Sync.flush(true);
     });
+    /* the splash may never outlive a slow (or stuck) network */
+    setTimeout(hideSplash, 4000);
     if (token) {
       tryResume().then(function (ok) {
         if (ok) enterHome(true);
         else bootIntro();
-      });
+        hideSplash();
+      }).catch(function () { bootIntro(); hideSplash(); });
     } else {
       bootIntro();
+      hideSplash();
     }
   }
 

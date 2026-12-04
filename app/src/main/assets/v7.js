@@ -37,8 +37,44 @@
     clearTimeout(toast._t);
     toast._t = setTimeout(function () { el.classList.remove('show'); }, ms || 3200);
   }
-  function openModal(id) { var el = document.getElementById(id); if (el) el.classList.add('show'); }
+  function openModal(id) {
+    var el = document.getElementById(id);
+    if (el) { el.classList.add('show'); installBackArrow(el); }
+  }
   function closeModal(id) { var el = document.getElementById(id); if (el) el.classList.remove('show'); }
+  /* ----------------------------------------------------------------------
+     v7.5 · one ← button in the top-left of every modal sheet
+     Tapping it leaves the window immediately (no need to scroll to 닫기).
+     ---------------------------------------------------------------------- */
+  function installBackArrow(modal) {
+    var m = modal || null;
+    if (!m) return;
+    var sheet = m.querySelector('.sheet') || m;
+    if (!sheet) return;
+    for (var i = 0; i < sheet.children.length; i++) {
+      if (sheet.children[i].classList && sheet.children[i].classList.contains('v7-back')) return;
+    }
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'v7-back';
+    b.setAttribute('aria-label', '뒤로 가기');
+    b.textContent = '←';
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var onBack = m.__v7back;
+      m.classList.remove('show');
+      if (typeof m.__v7onclose === 'function') { try { m.__v7onclose(); } catch (err) {} }
+      if (typeof onBack === 'function') { try { onBack(); } catch (err) {} }
+    });
+    /* in the title row when there is one, otherwise at the top of the sheet */
+    var title = sheet.querySelector('h3');
+    if (title) title.insertBefore(b, title.firstChild);
+    else { b.classList.add('floating'); sheet.insertBefore(b, sheet.firstChild); }
+  }
+  function installBackArrows() {
+    $$('.modal').forEach(function (m) { installBackArrow(m); });
+  }
   function screen(name) {
     var map = { intro: 'scrIntro', auth: 'scrAuth', home: 'scrHome', select: 'scrSelect', boss: 'scrBoss', game: 'scrGame', result: 'scrResult', room: 'scrRoom' };
     Object.keys(map).forEach(function (k) {
@@ -625,11 +661,21 @@
     if (!v) return CHARACTERS[0];
     return CHAR_BY_ID[v.charEq] || ownedChars()[0] || null;
   }
+  function holidayOwnedFor(charId) {
+    var v = p7();
+    if (!v || !v.charSkin) return false;
+    var keys = Object.keys(v.charSkin);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].indexOf('hday_') === 0 && keys[i].slice(-charId.length - 1) === '_' + charId) return true;
+    }
+    return false;
+  }
   function variantOf() {
     var v = p7();
     if (!v) return 'uniform';
     if (v.variant === 'hidden' && !v.hidden) return 'uniform';
-    if (v.variant === 'hanbok' && equippedChar() && !v.charSkin['hanbok_' + equippedChar().id]) return 'uniform';
+    if (v.variant === 'hanbok' && equippedChar() && !v.charSkin['hanbok_' + equippedChar().id]
+        && !holidayOwnedFor(equippedChar().id)) return 'uniform';
     return v.variant || 'uniform';
   }
 
@@ -709,7 +755,7 @@
       '<button id="v7ChatJoin" type="button">입장</button></div>' +
       '<div class="v7chat-recent" id="v7ChatRoomList"></div>' +
       '</div>' +
-      '<p class="v7-chat-note" id="v7ChatNote" style="display:none">오프라인 · AI 라이벌이 답해요. 실시간 채팅은 Pickle 미니앱에서.</p>' +
+      '<p class="v7-chat-note" id="v7ChatNote" style="display:none">📴 오프라인 · 서버에 연결되면 같은 방 코드를 넣은 친구와 실시간으로 대화돼요.</p>' +
       '<div class="v7-chat-list" id="v7ChatList"></div>' +
       '<div class="v7-chat-input"><input id="v7ChatInput" type="text" maxlength="200" autocomplete="off" placeholder="메시지를 입력하세요">' +
       '<button id="v7ChatSend" type="button">보내기</button></div>' +
@@ -1058,6 +1104,92 @@
     return fetch('api/' + path, opt).then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
   }
   var eventsCache = [];
+
+  /* ======================================================================
+     v7.5 · 기간 한정 기념일 — holiday events + limited gacha
+     Each entry is active for ±3 days around its date.  Nothing is fetched:
+     the schedule is part of the build, so it works offline and in the APK.
+     ====================================================================== */
+  var HOLIDAYS = [
+    { id: 'newyear', name: '새해', emoji: '🎍', md: [1, 1], gems: 400, c1: '#7c8cff', c2: '#4be1c0',
+      body: '새해를 여는 첫 리듬! 기간 한정 스킨과 보석을 받아가세요.' },
+    { id: 'valentine', name: '발렌타인데이', emoji: '💝', md: [2, 14], gems: 500, c1: '#ff5d9e', c2: '#ffd166',
+      body: '초콜릿보다 달콤한 하트 노트로 플레이해 보세요.' },
+    { id: 'whiteday', name: '화이트데이', emoji: '🍬', md: [3, 14], gems: 500, c1: '#7cf0d4', c2: '#fff3b0',
+      body: '사탕처럼 반짝이는 화이트데이 한정 노트 스킨.' },
+    { id: 'children', name: '어린이날', emoji: '🎈', md: [5, 5], gems: 500, c1: '#ffd166', c2: '#ff8a4c',
+      body: '누구나 어린이! 오늘만큼은 마음껏 리듬을 타요.' },
+    { id: 'halloween', name: '할로윈', emoji: '🎃', md: [10, 31], gems: 600, c1: '#ff8a4c', c2: '#a06bff',
+      body: '유령 노트가 떠다니는 할로윈 나이트 · 한정 스킨 해금!' },
+    { id: 'pepero', name: '빼빼로데이', emoji: '🍫', md: [11, 11], gems: 500, c1: '#c98a55', c2: '#ff5d9e',
+      body: '하나 둘 셋 넷 · 빼빼로처럼 길게 이어지는 콤보 도전!' },
+    { id: 'xmas', name: '크리스마스', emoji: '🎄', md: [12, 25], gems: 700, c1: '#ff3b5c', c2: '#4be1c0',
+      body: '산타 노트와 함께하는 크리스마스 · 한정 스킨과 보석 선물!' }
+  ];
+  function dayIndex(d) {
+    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  }
+  function holidayOffset(h, now) {
+    var d = now || new Date();
+    var target = new Date(d.getFullYear(), h.md[0] - 1, h.md[1]);
+    var diff = dayIndex(target) - dayIndex(d);
+    if (diff < -180) diff += dayOfYearSpan(d.getFullYear());
+    if (diff > 180) diff -= dayOfYearSpan(d.getFullYear());
+    return diff;
+  }
+  function dayOfYearSpan(y) {
+    return dayIndex(new Date(y + 1, 0, 1)) - dayIndex(new Date(y, 0, 1));
+  }
+  function holidayNow(now) {
+    for (var i = 0; i < HOLIDAYS.length; i++) {
+      if (Math.abs(holidayOffset(HOLIDAYS[i], now)) <= 3) return HOLIDAYS[i];
+    }
+    return null;
+  }
+  function holidayUpcoming(n) {
+    var out = HOLIDAYS.map(function (h) { return { h: h, off: holidayOffset(h) }; })
+      .filter(function (x) { return x.off > 3; })
+      .sort(function (a, b) { return a.off - b.off; });
+    return out.slice(0, n || 3);
+  }
+  function holidayKey(h) {
+    var d = new Date();
+    return 'hday_' + h.id + '_' + d.getFullYear();
+  }
+  function holidaySkin(h) {
+    var me = equippedChar() || CHARACTERS[0];
+    return { id: 'hday_' + h.id + '_' + me.id, name: h.emoji + ' ' + h.name + ' 한정 · ' + me.name,
+      rarity: 'legend', c1: h.c1, c2: h.c2, char: me.id, holiday: h.id };
+  }
+  function holidayEventRows() {
+    var v = p7(); if (!v) return [];
+    var h = holidayNow();
+    if (!h) return [];
+    var key = holidayKey(h);
+    var claimed = !!(v.claimedEvents && v.claimedEvents[key]);
+    var off = holidayOffset(h);
+    return [{
+      id: key, holiday: true, holidayId: h.id, title: h.emoji + ' ' + h.name + ' 한정 이벤트',
+      body: h.body + '\n한정 뽑기에서 ' + h.name + ' 스킨도 만나보세요.',
+      period: off === 0 ? '오늘 · D-DAY' : (off < 0 ? 'D+' + (-off) : 'D-' + off),
+      reward_gems: h.gems, reward_item: '한정 스킨 뽑기권', claimed: claimed
+    }];
+  }
+  function claimHolidayEvent(ev, btn) {
+    var p = prog(); var v = p7();
+    if (!p || !v) return;
+    if (!v.claimedEvents) v.claimedEvents = {};
+    if (v.claimedEvents[ev.id]) { toast('이미 받은 이벤트예요'); return; }
+    v.claimedEvents[ev.id] = Date.now();
+    p.gems = (p.gems || 0) + (ev.reward_gems || 0);
+    save();
+    try { if (window.__rhythm && window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
+    ev.claimed = true;
+    if (btn) { btn.disabled = true; btn.textContent = '수령 완료'; }
+    renderEvents();
+    toast('🎉 ' + ev.title + ' 보상 수령! 보석 +' + fmt(ev.reward_gems || 0), 4000);
+  }
+
   function openEvents() {
     openModal('modalEvents');
     loadEvents();
@@ -1066,7 +1198,7 @@
     var box = $('#eventList');
     if (!box) return;
     apiFetch('events').then(function (j) {
-      eventsCache = syncEventRows().concat((j && j.events) || []);
+      eventsCache = holidayEventRows().concat(syncEventRows()).concat((j && j.events) || []);
       var v = p7(); if (v) { v.lastEventCount = eventsCache.filter(function (e) { return !e.claimed; }).length; }
       renderEvents();
       refreshHomeBadges();
@@ -1077,11 +1209,11 @@
   function renderEvents() {
     var box = $('#eventList');
     if (!box) return;
-    if (!eventsCache.length) { box.innerHTML = '<div class="lb-empty">진행 중인 이벤트가 없어요.</div>'; return; }
+    if (!eventsCache.length) { box.innerHTML = '<div class="lb-empty">진행 중인 이벤트가 없어요.</div>'; }
     box.innerHTML = '';
     eventsCache.forEach(function (ev) {
       var d = document.createElement('div');
-      d.className = 'v7event' + (ev.claimed ? ' done' : '');
+      d.className = 'v7event' + (ev.claimed ? ' done' : '') + (ev.holiday ? ' holiday' : '');
       d.innerHTML = '<div class="v7event-top"><b>' + esc(ev.title) + '</b><span>' + esc(ev.period || '') + '</span></div>' +
         '<p>' + esc(ev.body || '') + '</p>' +
         '<div class="v7event-foot"><span class="v7rw">💎 ' + fmt(ev.reward_gems || 0) + (ev.reward_item ? ' · ' + esc(ev.reward_item) : '') + '</span>' +
@@ -1089,10 +1221,30 @@
         (ev.local ? '🔗 연동됨' : ev.claimed ? '수령 완료' : '보상 받기') + '</button></div>';
       var btn = d.querySelector('button');
       if (btn && !ev.claimed) {
-        btn.addEventListener('click', function () { claimEvent(ev, btn); });
+        btn.addEventListener('click', function () {
+          if (ev.holiday) claimHolidayEvent(ev, btn);
+          else claimEvent(ev, btn);
+        });
       }
       box.appendChild(d);
     });
+    /* upcoming holiday schedule — always visible, even with no event running */
+    var soon = upcomingRows();
+    var head = document.createElement('h4');
+    head.className = 'v7soon-head';
+    head.textContent = '📅 다가오는 기념일 · 한정 뽑기 일정';
+    box.appendChild(head);
+    var wrap = document.createElement('div');
+    wrap.className = 'v7soon';
+    if (!soon.length) wrap.innerHTML = '<div class="tiny">올해 남은 기념일이 없어요.</div>';
+    soon.forEach(function (x) {
+      var row = document.createElement('div');
+      row.className = 'v7soon-row';
+      row.innerHTML = '<b>' + esc(x.title) + '</b><span>' + esc(x.when) + '</span>' +
+        '<small>💎 ' + fmt(x.gems) + ' · 한정 스킨</small>';
+      wrap.appendChild(row);
+    });
+    box.appendChild(wrap);
   }
   function claimEvent(ev, btn) {
     btn.disabled = true;
@@ -1145,6 +1297,7 @@
     if (row) row.style.display = isNote ? '' : 'none';
     pane.style.display = isNote ? 'none' : '';
     $$('#v7gachaTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.gtab === tab); });
+    renderV7Limited();
     if (!isNote) renderV7Gacha(tab);
   }
   function injectGacha() {
@@ -1161,6 +1314,7 @@
     pane.id = 'v7gachaPane';
     pane.style.display = 'none';
     pane.innerHTML =
+      '<div id="v7Limited"></div>' +
       '<p class="sub" id="v7gachaDesc"></p>' +
       '<div class="gacha-row">' +
       '<button id="v7PullFree" class="btn primary">🎁 오늘의 무료 뽑기</button>' +
@@ -1176,6 +1330,7 @@
     $('#v7Pull1').addEventListener('click', function () { v7Pull(1); });
     $('#v7Pull10').addEventListener('click', function () { v7Pull(10); });
     $('#v7PullFree').addEventListener('click', function () { v7Pull(1, true); });
+    try { renderV7Limited(); } catch (e) {}
   }
   var gachaTab = 'char';
   function freeDrawAvailable() {
@@ -1254,9 +1409,64 @@
       box.appendChild(card);
     });
   }
+  function renderV7Limited() {
+    var box = $('#v7Limited');
+    if (!box) return;
+    var h = holidayNow();
+    if (h) {
+      var off = holidayOffset(h);
+      box.innerHTML = '<div class="v7lim on" style="--k1:' + h.c1 + ';--k2:' + h.c2 + '">' +
+        '<div class="v7lim-top"><b>' + h.emoji + ' ' + esc(h.name) + ' 한정 뽑기</b>' +
+        '<span>' + (off === 0 ? 'D-DAY' : off < 0 ? 'D+' + (-off) : 'D-' + off) + ' 마감</span></div>' +
+        '<p>' + esc(h.body) + '</p>' +
+        '<div class="v7lim-row">' +
+        '<button id="v7LimPull1" class="btn primary small" type="button">한정 뽑기 · 300💎</button>' +
+        '<button id="v7LimPull10" class="btn small" type="button">10회 · 2,700💎</button></div></div>';
+      var b1 = $('#v7LimPull1'), b10 = $('#v7LimPull10');
+      if (b1) b1.addEventListener('click', function () { v7LimitedPull(1); });
+      if (b10) b10.addEventListener('click', function () { v7LimitedPull(10); });
+    } else {
+      var soon = holidayUpcoming(2);
+      var rows = soon.map(function (x) {
+        return '<div class="v7lim-row2"><b>' + x.h.emoji + ' ' + esc(x.h.name) + '</b>' +
+          '<span>D-' + x.off + '</span><small>한정 스킨 · 💎' + fmt(x.h.gems) + '</small></div>';
+      }).join('');
+      box.innerHTML = '<div class="v7lim"><div class="v7lim-top"><b>🎁 한정 뽑기</b><span>준비 중</span></div>' +
+        '<p>기념일마다 그날만 열리는 한정 스킨 뽑기가 찾아와요.</p>' + rows + '</div>';
+    }
+  }
+  function v7LimitedPull(times) {
+    var p = prog(); var v = p7();
+    var h = holidayNow();
+    if (!p || !v) return;
+    if (!h) { toast('지금은 열린 한정 뽑기가 없어요 · 일정을 확인해 보세요'); return; }
+    var cost = times === 10 ? 2700 : 300;
+    if ((p.gems || 0) < cost) { toast('보석이 부족해요 · 한정 뽑기는 ' + cost + '💎'); return; }
+    p.gems = (p.gems || 0) - cost;
+    var owned = ownedChars();
+    var got = [];
+    for (var i = 0; i < times; i++) {
+      var c = (owned.length ? owned[Math.floor(Math.random() * owned.length)] : CHARACTERS[0]);
+      var item = { id: 'hday_' + h.id + '_' + c.id, name: h.emoji + ' ' + h.name + ' 한정 · ' + c.name,
+        rarity: 'legend', c1: h.c1, c2: h.c2, char: c.id, holiday: h.id };
+      var dup = !!v.charSkin[item.id];
+      if (dup) p.gems = (p.gems || 0) + 60;
+      else v.charSkin[item.id] = true;
+      got.push({ item: item, dup: dup, tab: 'char' });
+    }
+    if (!v.limitedPulls) v.limitedPulls = {};
+    v.limitedPulls[holidayKey(h)] = (v.limitedPulls[holidayKey(h)] || 0) + times;
+    save();
+    try { if (window.__rhythm && window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
+    renderV7Results(got);
+    renderV7Gacha('char');
+    var news = got.filter(function (r) { return !r.dup; }).length;
+    toast(h.emoji + ' ' + h.name + ' 한정 뽑기! 새 스킨 ' + news + '개' + (times - news ? ' · 중복 +' + ((times - news) * 60) + '💎' : ''), 4200);
+  }
   function renderV7Gacha(tab) {
     var v = p7(); if (!v) return;
     gachaTab = tab;
+    renderV7Limited();
     var free = freeDrawAvailable();
     var fb = $('#v7PullFree');
     if (fb) { fb.disabled = !free; fb.textContent = free ? '🎁 오늘의 무료 뽑기' : '오늘 무료 뽑기 완료 ✓'; }
@@ -1272,10 +1482,30 @@
         var got = !!v.charSkin[s.id];
         var d = document.createElement('div');
         d.className = 'sk2' + (got ? '' : ' locked') + (v.variant === 'hanbok' && equippedChar() && equippedChar().id === s.char ? ' on' : '');
-        d.innerHTML = '<b>' + (got ? s.name : '???') + '</b><small>' + (got ? '눌러서 장착' : '뽑기로 획득') + '</small>' +
+        d.innerHTML = '<b>' + (got ? s.name : '???') + '</b><small>' + (got ? '눌러서 장착' : '뽑기로 획득') +'</small>' +
           (got ? portrait(s.char, { w: 54, variant: 'hanbok' }) : '<span class="v7-lockportrait small">🔒</span>');
         if (got) d.addEventListener('click', function () { v7Equip('char', s); });
         own.appendChild(d);
+      });
+      /* holiday skins won from a limited banner */
+      Object.keys(v.charSkin || {}).forEach(function (id) {
+        if (id.indexOf('hday_') !== 0) return;
+        var cid = id.slice(id.lastIndexOf('_') + 1);
+        var ch = CHAR_BY_ID[cid];
+        if (!ch) return;
+        var bits = id.split('_');
+        var hid = bits[1];
+        var hh = HOLIDAYS.filter(function (x) { return x.id === hid; })[0];
+        var d2 = document.createElement('div');
+        d2.className = 'sk2 hday' + (equippedChar() && equippedChar().id === cid && v.variant === 'hanbok' ? ' on' : '');
+        d2.innerHTML = '<b>' + (hh ? hh.emoji : '🎁') + ' ' + (hh ? hh.name : '한정') + ' · ' + ch.name + '</b>' +
+          '<small>눌러서 장착</small>' + portrait(cid, { w: 54, variant: 'hanbok' });
+        d2.addEventListener('click', function () {
+          v.charEq = cid; v.variant = 'hanbok'; save();
+          renderV7Gacha('char'); renderChars();
+          toast(ch.name + ' · ' + (hh ? hh.name : '한정') + ' 스킨 장착!');
+        });
+        own.appendChild(d2);
       });
     } else {
       if (desc) desc.innerHTML = '<b>보스전 노트 모양</b>을 뽑아요 · 보스전 응답 노트가 이 모양으로 바뀝니다 · 1회 <b>100💎</b> · 10회 <b>1,000💎</b> · 하루 1회 무료';
@@ -1943,9 +2173,7 @@
       if (!list) return;
       var msgs = j.messages || [];
       if (!msgs.length && !chat.lastId) {
-        chatEmpty(chat.offline
-          ? '아직 메시지가 없어요.<br>오프라인에서는 AI 라이벌이 가끔 답해요.'
-          : '첫 메시지를 남겨보세요!');
+        chatEmpty('아직 메시지가 없어요.<br>첫 메시지를 남겨보세요!');
       }
       msgs.forEach(function (m) {
         if (chat.seen[m.id]) return;
@@ -1963,7 +2191,7 @@
         note.style.display = '';
         if (chat.offline) {
           note.className = 'v7-chat-note';
-          note.innerHTML = '📴 오프라인 · AI 라이벌이 답해요. 서버에 연결되면 친구와 실시간으로 대화돼요.';
+          note.innerHTML = '📴 오프라인 · 서버에 연결되면 같은 방 코드를 넣은 친구와 실시간으로 대화돼요.';
         } else {
           note.className = 'v7-chat-note on';
           note.innerHTML = '🌐 실시간 채팅 연결됨 · 같은 방 코드를 넣은 친구와 바로 대화돼요';
@@ -2192,6 +2420,8 @@
 
   /* per-character hit effects ------------------------------------------- */
   function spawnHit(effects, lane, cx, y, laneW, jr) {
+    /* v7.5: the centre-stage character answers every lane with its own motion */
+    try { centerHit(lane); } catch (e) {}
     var c = equippedChar();
     if (!c) return false;
     try {
@@ -2296,6 +2526,84 @@
     c.closePath();
   }
 
+  /* =====================================================================
+     v7.5 · centre-stage character
+     The player's character stands in the middle of the stage, behind the
+     notes canvas: a 4/4 idle groove with a spinning mic, plus one of four
+     hit motions (lane 0–3).  pointer-events:none — it never eats a tap.
+     ===================================================================== */
+  var ccHitTimer = 0, ccLastLane = -1;
+  function centerChar() {
+    var stageEl = document.getElementById('stage');
+    if (!stageEl) return null;
+    var el = document.getElementById('v7CenterChar');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'v7CenterChar';
+      el.setAttribute('aria-hidden', 'true');
+      stageEl.insertBefore(el, stageEl.firstChild);
+    }
+    return el;
+  }
+  function showCenterChar(song) {
+    var me = equippedChar();
+    var el = centerChar();
+    if (!el) return;
+    if (!me) { el.classList.remove('on'); el.innerHTML = ''; el.removeAttribute('data-char'); return; }
+    if (el.getAttribute('data-char') !== me.id || !el.querySelector('.v7-cc-pose')) {
+      el.setAttribute('data-char', me.id);
+      el.innerHTML =
+        '<i class="v7-cc-glow" aria-hidden="true"></i>' +
+        charArt(me.id, { variant: variantOf(), awake: isAwake(me.id), cls: 'v7-cc-pose' }) +
+        '<i class="v7-cc-ring" aria-hidden="true"></i>' +
+        '<i class="v7-cc-mic" aria-hidden="true"><b></b></i>';
+      el.style.setProperty('--cc1', me.c1);
+      el.style.setProperty('--cc2', me.c2);
+    }
+    var pose = el.querySelector('.v7-pose-wrap');
+    if (pose) {
+      POSE_HITS.forEach(function (k) { pose.classList.remove(k); });
+      idleGroove(pose, song && song.bpm);
+    }
+    el.classList.remove('hit-0', 'hit-1', 'hit-2', 'hit-3');
+    el.classList.add('on');
+  }
+  function hideCenterChar() {
+    var el = document.getElementById('v7CenterChar');
+    clearTimeout(ccHitTimer);
+    if (el) el.classList.remove('on', 'hit-0', 'hit-1', 'hit-2', 'hit-3');
+  }
+  function centerHit(lane) {
+    var el = document.getElementById('v7CenterChar');
+    if (!el || !el.classList.contains('on')) return;
+    var i = ((lane == null ? 0 : lane) | 0) % 4;
+    var pose = el.querySelector('.v7-pose-wrap');
+    if (!pose) return;
+    var cls = POSE_HITS[i];
+    var flash = 'hit-' + i;
+    var lc = null;
+    try { lc = laneColors(); } catch (e) {}
+    el.style.setProperty('--cc-hit', (lc && lc[i]) || '#9bb0ff');
+    /* only restart the animation when the pose actually changes: at 4-lane
+       bursts this keeps the forced reflow count down to a minimum */
+    if (!pose.classList.contains(cls)) {
+      POSE_HITS.forEach(function (k) { if (k !== cls) pose.classList.remove(k); });
+      pose.classList.remove(cls);
+      void pose.offsetWidth;
+      pose.classList.add(cls);
+    }
+    if (!el.classList.contains(flash)) {
+      el.classList.remove('hit-0', 'hit-1', 'hit-2', 'hit-3');
+      el.classList.add(flash);
+    }
+    clearTimeout(ccHitTimer);
+    ccHitTimer = setTimeout(function () {
+      pose.classList.remove(cls);
+      el.classList.remove(flash);
+    }, 460);
+    ccLastLane = i;
+  }
+
   /* boss stage art (DOM svg over the canvas) ----------------------------- */
   function bossDef(stage) {
     var B = (api() && api().bosses) || [];
@@ -2305,6 +2613,7 @@
     removeBossArt();
     applyJudgeWindows();
     resetShield();
+    try { showCenterChar(song); } catch (e) {}
     var hud2 = document.querySelector('#scrGame .hud2');
     if (hud2 && !document.getElementById('v7abilityBadge')) {
       var bd = document.createElement('div');
@@ -2459,6 +2768,7 @@
 
   /* finish: unlock characters, titles, hidden skin ----------------------- */
   function onFinish(G, grade, p) {
+    try { hideCenterChar(); } catch (e) {}
     var v = p7(); if (!v) return;
     var awarded = [];
     /* awakening tokens and the equipped character's clear bonuses */
@@ -2466,6 +2776,13 @@
     var gainedTokens = Math.max(1, Math.round(10 + (m.tokenBonus - 10)));
     v.tokens = (v.tokens || 0) + gainedTokens;
     awarded.push('🔮 각성 토큰 +' + gainedTokens);
+    /* v7.5: every finished song pays 100 base gems on top of the tokens */
+    if (p) {
+      p.gems = (p.gems || 0) + 100;
+      awarded.push('💎 클리어 보너스 +100');
+      var rwEl = document.getElementById('resReward');
+      if (rwEl) rwEl.textContent = (rwEl.textContent ? rwEl.textContent + ' · ' : '') + '💎 클리어 +100';
+    }
     if (m.gemBonus && p) {
       p.gems = (p.gems || 0) + m.gemBonus;
       awarded.push('💎 ' + m.name + ' 보너스 +' + m.gemBonus);
@@ -2549,6 +2866,14 @@
         reward_item: e.tokens ? '각성 토큰 ' + e.tokens + '개' : '',
         claimed: true, local: true };
     });
+  }
+  function upcomingRows() {
+    var out = [];
+    holidayUpcoming(3).forEach(function (x) {
+      out.push({ id: 'soon-' + x.h.id, title: x.h.emoji + ' ' + x.h.name + ' 이벤트',
+        when: 'D-' + x.off, gems: x.h.gems, body: x.h.body });
+    });
+    return out;
   }
   function syncRedeemMessage(msgEl, text, ok) {
     if (msgEl) {
@@ -3393,6 +3718,7 @@
     if (!document.getElementById('scrHome')) { setTimeout(boot, 300); return; }
     injectUI();
     injectGacha();
+    installBackArrows();
     enhanceIntro();
     bindRedeem();
     watchHome();
@@ -3408,6 +3734,7 @@
     injectThemes();
     bindThemes();
     startThemeBg();
+    installBackArrows();   /* themes / guide windows are injected above */
     var tries = 0;
     (function waitEngine() {
       tries++;
@@ -3464,6 +3791,13 @@
     noteSkinFor: noteSkinFor,
     notePath: notePath,
     spawnHit: spawnHit,
+    showCenterChar: showCenterChar,
+    hideCenterChar: hideCenterChar,
+    centerHit: centerHit,
+    holidayNow: holidayNow,
+    holidayUpcoming: holidayUpcoming,
+    holidays: HOLIDAYS,
+    openEvents: openEvents,
     drawEffect: drawEffect,
     drawBossCall: drawBossCall,
     suppressCanvasBoss: suppressCanvasBoss,
