@@ -1521,7 +1521,9 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
    still behind #cv with pointer-events:none so notes and taps are untouched. */
 .stage{background:radial-gradient(122% 82% at 50% 80%,#10142a 0%,#080a14 46%,#05060c 100%)}
 #cv{z-index:1}
-#v7CenterChar{position:absolute;left:50%;top:44%;width:min(68%,304px);aspect-ratio:1/1.26;
+#v7CenterChar{position:absolute;left:50%;top:44%;width:auto;
+  height:min(334px,calc(100% - var(--padH,104px) - var(--padLift,0px) - 118px));
+  aspect-ratio:265/334;
   transform:translate(-50%,-50%);z-index:0;pointer-events:none;opacity:0;
   transition:opacity .45s ease;contain:layout paint;will-change:opacity;
   --cc1:#7c8cff;--cc2:#9bb0ff;--cc-hit:#9bb0ff}
