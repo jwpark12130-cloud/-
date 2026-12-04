@@ -12,3 +12,6 @@ captures/
 # stray JVM user.home artifacts from sandboxed builds
 /?/
 /out/
+
+# local-only keystore copies from sandboxed builds
+/app/?/

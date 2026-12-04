@@ -517,8 +517,16 @@
         '<p class="tiny" id="arRoomStatus" style="text-align:center;margin-top:6px;color:#8e97b8"></p>';
       $('#arCopyCode').addEventListener('click', function () {
         var txt = cur.code;
-        if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('방 코드 ' + txt + ' 복사!'); }, function () { toast('방 코드: ' + txt); });
-        else toast('방 코드: ' + txt);
+        var el = $('#arTabRoom .ar-code b');
+        try {
+          if (el && window.getSelection) {
+            var range = document.createRange();
+            range.selectNodeContents(el);
+            var sel = window.getSelection();
+            sel.removeAllRanges(); sel.addRange(range);
+          }
+        } catch (e) {}
+        toast('방 코드 ' + txt + ' · 코드를 길게 눌러 복사하세요', 4000);
       });
       $('#arRoomBots').addEventListener('click', function () { roomAction('bots'); });
       $('#arRoomStart').addEventListener('click', function () { startRoomMatch(); });
