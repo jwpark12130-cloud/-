@@ -1,7 +1,7 @@
 /* =========================================================================
    유뷤무환 리듬 마스터 · hub
    Intro / login / home shell, account sync, ranking, room battles,
-   local-audio melody analyser, coupon redemption and the offline API layer.
+   local-audio melody analyser, coupon redemption and the live admin panel.
    The game engine itself (app.js) is loaded only after the account is known.
    ========================================================================= */
 (function () {
@@ -16,11 +16,19 @@
   var SESSION_KEY = 'rhythm.token';
   var NICK_KEY = 'rhythm.nickname';
   var token = '';
-  try { token = window.sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) { token = ''; }
+  /* v7: the session survives app reopens — localStorage first, sessionStorage
+     as the fallback for browsers that refuse persistent storage. */
+  try { token = window.localStorage.getItem(SESSION_KEY) || window.sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) {
+    try { token = window.sessionStorage.getItem(SESSION_KEY) || ''; } catch (e2) { token = ''; }
+  }
   var me = null;              // {id, nickname, gems, rp, best:{...}, progress:{...}}
 
   function setToken(t) {
     token = t || '';
+    try {
+      if (token) window.localStorage.setItem(SESSION_KEY, token);
+      else window.localStorage.removeItem(SESSION_KEY);
+    } catch (e) { /* storage may be closed */ }
     try {
       if (token) window.sessionStorage.setItem(SESSION_KEY, token);
       else window.sessionStorage.removeItem(SESSION_KEY);
@@ -234,7 +242,7 @@
       })
       .catch(function () {
         $('#btnAuthGo').disabled = false;
-        msg.textContent = '계정을 확인하지 못했어요';
+        msg.textContent = '서버에 연결하지 못했어요';
         msg.className = 'msg';
       });
   }
@@ -376,6 +384,7 @@
     bindTile('btnUpload', function () { openUpload(); });
     bindTile('btnAddSong', function () { openAddSong(); });
     bindTile('btnRedeemOpen', function () { window.RhythmEngine.openModal('modalRedeem'); });
+    bindTile('btnAdminOpen', function () { openAdmin(); });
     bindTile('btnLogout', logout);
     bindTile('btnSelectBack', function () { screen('home'); paintHome(); });
     bindTile('btnRoomBack', function () { screen('home'); Room.leave(); paintHome(); });
@@ -1176,6 +1185,13 @@
           : r.error === 'bad_code' ? '코드가 맞지 않아요' : '등록하지 못했어요';
         return;
       }
+      if (r.admin) {
+        msg.textContent = '관리자 권한이 열렸어요';
+        adminToken = r.admin_token;
+        window.RhythmEngine.closeModal('modalRedeem');
+        openAdminPanel();
+        return;
+      }
       msg.textContent = r.message || '등록 완료!';
       if (r.user) applyUser(r.user);
       if (r.state) { Sync.init(r.state); }
@@ -1192,6 +1208,89 @@
   });
   bindTileDoc('btnRedeemClose', function () { window.RhythmEngine.closeModal('modalRedeem'); });
 
+  /* ------------------------------------------------------------- admin --- */
+  var adminToken = '';
+  function openAdmin() {
+    window.RhythmEngine.openModal('modalAdmin');
+    if (adminToken) openAdminPanel();
+  }
+  bindTileDoc('btnAdminLogin', function () {
+    var code = ($('#inpAdminCode').value || '').trim();
+    if (!code) return;
+    api('redeem', { code: code }).then(function (r) {
+      if (r.ok && r.admin) {
+        adminToken = r.admin_token;
+        window.__admintok = adminToken;
+        openAdminPanel();
+      } else {
+        $('#adminMsg').textContent = '관리자 코드가 맞지 않아요';
+      }
+    }).catch(function () { $('#adminMsg').textContent = '확인하지 못했어요'; });
+  });
+  function openAdminPanel() {
+    $('#adminGate').classList.add('hidden');
+    $('#adminBody').classList.remove('hidden');
+    loadAdminData();
+  }
+  function adminHeaders() { return { 'X-Admin': adminToken }; }
+  function loadAdminData() {
+    var box = $('#admUsers');
+    box.innerHTML = '<div class="tiny">불러오는 중…</div>';
+    api('admin/users', undefined, adminHeaders()).then(function (r) {
+      if (!r.ok) { box.innerHTML = '<div class="tiny">관리자 세션이 끝났어요</div>'; return; }
+      box.innerHTML = '';
+      (r.users || []).forEach(function (u) {
+        var row = document.createElement('div');
+        row.className = 'arow';
+        var nm = document.createElement('div'); nm.className = 'an';
+        nm.textContent = u.nickname;
+        var sm = document.createElement('small');
+        sm.textContent = 'RP ' + fmt(u.rp) + ' · ' + (u.plays || 0) + '판 · #' + u.id;
+        nm.appendChild(sm);
+        var gemIn = document.createElement('input');
+        gemIn.type = 'number'; gemIn.value = u.gems; gemIn.min = '0';
+        gemIn.setAttribute('aria-label', '보석');
+        var rpIn = document.createElement('input');
+        rpIn.type = 'number'; rpIn.value = u.rp; rpIn.min = '0';
+        rpIn.setAttribute('aria-label', 'RP');
+        var save = document.createElement('button'); save.textContent = '저장';
+        save.addEventListener('click', function () {
+          api('admin/user', { id: u.id, gems: parseInt(gemIn.value, 10) || 0, rp: parseInt(rpIn.value, 10) || 0 },
+            adminHeaders()).then(function (rr) {
+            toast(rr.ok ? u.nickname + ' 저장했어요' : '저장하지 못했어요');
+          });
+        });
+        row.appendChild(nm); row.appendChild(gemIn); row.appendChild(rpIn); row.appendChild(save);
+        box.appendChild(row);
+      });
+      var rooms = $('#admRooms');
+      rooms.textContent = (r.rooms || []).map(function (x) {
+        return '#' + x.code + ' · ' + x.mode + ' · ' + x.members + '명 · ' + x.status;
+      }).join('\n') || '방이 없어요';
+    }).catch(function () { box.innerHTML = '<div class="tiny">불러오지 못했어요</div>'; });
+  }
+  bindTileDoc('btnAdminRefresh', function () { loadAdminData(); });
+  bindTileDoc('btnAdminReset', function () {
+    api('admin/reset_leaderboard', {}, adminHeaders()).then(function (r) {
+      toast(r.ok ? '랭킹을 초기화했어요' : '실패했어요');
+      loadAdminData();
+    });
+  });
+  bindTileDoc('btnAdminClearRooms', function () {
+    api('admin/clear_rooms', {}, adminHeaders()).then(function (r) {
+      toast(r.ok ? '방을 모두 정리했어요' : '실패했어요');
+      loadAdminData();
+    });
+  });
+  bindTileDoc('btnAnnounceSave', function () {
+    var text = ($('#inpAnnounce').value || '').trim();
+    if (!text) return;
+    api('admin/announce', { text: text }, adminHeaders()).then(function (r) {
+      toast(r.ok ? '공지를 올렸어요' : '실패했어요');
+      if (r.ok) { $('#inpAnnounce').value = ''; loadAnnouncements(); }
+    });
+  });
+  bindTileDoc('btnAdminClose', function () { window.RhythmEngine.closeModal('modalAdmin'); });
 
   /* ------------------------------------------------------------ boot ----- */
   function bootIntro() {
@@ -1199,7 +1298,7 @@
     try { nick = window.localStorage.getItem(NICK_KEY) || ''; } catch (e) {}
     $('#introWho').textContent = nick
       ? nick + ' 님, 이어서 하시겠어요?'
-      : '닉네임과 4자리 PIN으로 이 기기에 기록을 저장해요';
+      : '닉네임과 4자리 PIN으로 기록을 서버에 저장해요';
     if (nick) $('#btnIntroLogin').textContent = nick + ' · 로그인 / 계정 전환';
     screen('intro');
   }

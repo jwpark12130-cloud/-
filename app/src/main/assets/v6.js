@@ -35,7 +35,7 @@
   function yesterdayStr() { return dayStr(new Date(Date.now() - 86400000)); }
 
   function sessionToken() {
-    try { return window.sessionStorage.getItem('rhythm.token') || ''; } catch (e) { return ''; }
+    try { return window.localStorage.getItem('rhythm.token') || window.sessionStorage.getItem('rhythm.token') || ''; } catch (e) { return ''; }
   }
   function api(path, body, method) {
     var opt = { method: method || (body === undefined ? 'GET' : 'POST'), headers: {} };

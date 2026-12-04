@@ -521,7 +521,7 @@
     ['gemCount', 'gemCount2', 'gemCount3', 'gemCount5', 'gemCount6', 'gemCount7', 'gemCount8', 'gemCount9'].forEach((id) => set(id, fmtNum(progress.gems || 0)));
     set('statPlays', String(progress.stats.plays || 0));
     set('statPerfects', fmtNum(progress.stats.perfects || 0));
-    set('statBoss', Object.keys(progress.bossCleared || {}).length + '/10');
+    set('statBoss', Object.keys(progress.bossCleared || {}).length + '/11');
     set('statTier', tierOf(progress.rp || 0).base);
     set('homeNoteTag', NOTE_MODES[settings.note].label + ' · ' + DIFFS[settings.diff].label);
     const hero = $('#heroMeta');
@@ -684,7 +684,7 @@
     on('btnHelp', () => openModal('modalGuide'));
     on('btnGuideClose', () => closeModal('modalGuide'));
     ['modalGuide', 'modalSettings', 'modalGrades', 'modalRank', 'modalUpload', 'modalAddSong',
-     'modalRedeem', 'modalRoomSong', 'modalUserSong'].forEach((id) => {
+     'modalRedeem', 'modalAdmin', 'modalRoomSong', 'modalUserSong'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('click', (e) => { if (e.target.id === id) closeModal(id); });
     });
@@ -879,6 +879,7 @@
 
   /* ---------------------------- boss select UI ------------------------- */
   function bossUnlocked(n) {
+    if (n === 11) return BOSSES.filter((b) => b.stage < 11).every((b) => !!progress.bossCleared[b.stage]);
     return n === 1 || !!(progress.bossCleared[n - 1]) || !!progress.bossCleared[n];
   }
   function renderBossGrid() {
@@ -916,6 +917,7 @@
     });
     const g2 = $('#gemCount2');
     if (g2) g2.textContent = fmtNum(progress.gems || 0);
+    try { if (window.__v7 && window.__v7.decorateBossGrid) window.__v7.decorateBossGrid(grid); } catch (e) {}
   }
 
   /* =====================================================================
@@ -1386,6 +1388,11 @@
 
   /* note effects (canvas) ------------------------------------------------- */
   function effectBurst(lane, jr) {
+    if (window.__v7 && window.__v7.spawnHit) {
+      try {
+        if (window.__v7.spawnHit(G.effects, lane, laneW * (lane + 0.5), receptorY, laneW, jr)) return;
+      } catch (e) {}
+    }
     const id = progress.effectEq;
     if (!id) return;
     const ef = EFFECTS.filter((e) => e.id === id)[0];
@@ -1615,6 +1622,7 @@
      cycle is stored so the banner and the cues can follow the song clock. */
   function buildBossChart(def, song) {
     const rnd = mulberry32(hash32('bossv6|' + def.stage + '|' + song.key + '|' + (Date.now() % 1e7)));
+    const multi = def.multi && def.multi.length ? def.multi : null;
     const n = clamp(def.call || 5, 4, 12);
     /* one call note per eighth note of the song, so the boss stays on the beat */
     const beat = 60 / (song.bpm || 120);
@@ -1629,7 +1637,8 @@
       const lanes = [];
       let last = -1, last2 = -1;
       const stair = rnd() < 0.35;
-      for (let i = 0; i < n; i++) {
+      const cycN = multi ? (cycles.length % 4 === 3 ? 10 : 6) : n;
+      for (let i = 0; i < cycN; i++) {
         let lane;
         if (stair && i % 4 === 0) lane = 0;
         else if (stair && i % 4 === 1) lane = 1;
@@ -1647,9 +1656,10 @@
       const callEnd = t + (n - 1) * step;
       const respStart = callEnd + Math.max(1.25, beat * 2);
       const respEnd = respStart + (n - 1) * step;
-      for (let i = 0; i < n; i++) {
-        calls.push({ t: callStart + i * step, lane: lanes[i], cycle: cycles.length });
-        const hold = (i === n - 1 && def.stage >= 5 && cycles.length % 3 === 0) ? 0.45 : 0;
+      for (let i = 0; i < cycN; i++) {
+        calls.push({ t: callStart + i * step, lane: lanes[i], cycle: cycles.length,
+          bossIx: multi ? (cycles.length % multi.length) : (def.stage - 1) });
+        const hold = (i === cycN - 1 && def.stage >= 5 && cycles.length % 3 === 0) ? 0.45 : 0;
         notes.push([+(respStart + i * step).toFixed(3), lanes[i], hold]);
       }
       cycles.push({ callStart: callStart, callEnd: callEnd, respStart: respStart, respEnd: respEnd });
@@ -1669,6 +1679,9 @@
   }
 
   function startGame(song, diffKey, noteKey, opts) {
+    if (window.__v7 && window.__v7.gate && !(opts && opts.__charOk)) {
+      try { if (window.__v7.gate(song, diffKey, noteKey, opts || {})) return true; } catch (e) {}
+    }
     if (diffKey === 'hard') diffKey = 'difficult';
     if (!DIFFS[diffKey]) diffKey = 'normal';
     if (!NOTE_MODES[noteKey]) noteKey = settings.note || 'melody';
@@ -1795,6 +1808,7 @@
     G.raf = requestAnimationFrame(loop);
     runCountdown();
     if (G.mode === 'mp3') scheduleMp3Fallback();
+    try { if (window.__v7 && window.__v7.onGameStart) window.__v7.onGameStart(G, song, opts || {}); } catch (e) {}
     return true;
   }
 
@@ -2327,7 +2341,8 @@
       ctx2d.fillRect(0, 0, W, H);
     }
 
-    if (G.round && G.round.boss && !G.round.boss.defeated) {
+    if (G.round && G.round.boss && !G.round.boss.defeated
+        && !(window.__v7 && window.__v7.suppressCanvasBoss && window.__v7.suppressCanvasBoss())) {
       const b = G.round.boss.def;
       const bob = Math.sin(t * 1.7) * 6;
       const scale = clamp(W / 420, 0.7, 1.15);
@@ -2387,6 +2402,9 @@
         ctx2d.strokeStyle = '#fff';
         ctx2d.lineWidth = 2.4;
         const cx0 = x + laneW / 2;
+        if (window.__v7 && window.__v7.drawBossCall) {
+          try { window.__v7.drawBossCall(ctx2d, i, x, laneW, receptorY, a, G); } catch (e) {}
+        }
         ctx2d.beginPath();
         ctx2d.arc(cx0, receptorY, laneW * 0.22 * (1.25 - a * 0.3), 0, Math.PI * 2);
         ctx2d.stroke();
@@ -2514,6 +2532,11 @@
       const p = 1 - e.life / e.max;
       ctx2d.save();
       ctx2d.globalAlpha = clamp(1 - p, 0, 1);
+      if (e.v7 && window.__v7 && window.__v7.drawEffect) {
+        try { window.__v7.drawEffect(ctx2d, e, p); } catch (err) {}
+        ctx2d.restore();
+        continue;
+      }
       if (e.type === 'spark') {
         ctx2d.strokeStyle = e.c1;
         ctx2d.lineWidth = 2;
@@ -2622,7 +2645,7 @@
 
   function drawNote(n, t, pxPerSec) {
     const lc = laneColors();
-    const ns = equippedNoteSkin();
+    const ns = (window.__v7 && window.__v7.noteSkinFor ? (window.__v7.noteSkinFor(G) || equippedNoteSkin()) : equippedNoteSkin());
     const sizeMul = settings.noteSize || 1;
     const w = laneW * 0.66 * sizeMul;
     const h = (laneW > 70 ? 22 : 20) * (0.82 + 0.18 * sizeMul);
@@ -2781,6 +2804,7 @@
     if (shape === 'plasma') {
       c.arc(cx, cy, Math.min(hw, hh), 0, Math.PI * 2); return;
     }
+    if (window.__v7 && window.__v7.notePath && window.__v7.notePath(c, shape, cx, cy, w, h, rot)) return;
     rr(c, cx - hw, cy - hh, w, h, hh);
   }
 
@@ -2991,6 +3015,7 @@
         saveProgress();
       }
     }
+    try { if (window.__v7 && window.__v7.onFinish) window.__v7.onFinish(G, grade, progress); } catch (e) {}
     renderSongList();
     show('result');
   }
@@ -3089,6 +3114,10 @@
     tags.innerHTML = '';
     const tagList = [DIFFS[G.diff].label, NOTE_MODES[G.note].label + ' 모드', PLAY_MODES[G.round ? G.round.mode : 'solo'].label, '노트 ' + G.total];
     if (prev) tagList.push('이전 최고 ' + fmtNum(prev.score));
+    if (window.__v7 && window.__v7.lastTags && window.__v7.lastTags.length) {
+      window.__v7.lastTags.forEach((t) => tagList.push(t));
+      window.__v7.lastTags = null;
+    }
     tagList.forEach((txt) => {
       const s = document.createElement('span');
       s.textContent = txt;
@@ -3266,9 +3295,9 @@
     bind('btnPause', pauseGame);
     bind('btnPauseSettings', () => { openModal('modalSettings'); syncSettingsUI(); });
     bind('btnResume', resumeGame);
-    bind('btnRestart', () => { document.getElementById('pauseVeil').classList.remove('show'); startGame(G.song, G.diff, G.note, { mode: G.round ? G.round.mode : 'solo', stage: G.round && G.round.boss ? G.round.boss.def.stage : undefined }); });
+    bind('btnRestart', () => { document.getElementById('pauseVeil').classList.remove('show'); startGame(G.song, G.diff, G.note, { mode: G.round ? G.round.mode : 'solo', stage: G.round && G.round.boss ? G.round.boss.def.stage : undefined, __charOk: true }); });
     bind('btnQuit', quitGame);
-    bind('btnAgain', () => startGame(G.song, G.diff, G.note, { mode: G.round ? G.round.mode : 'solo', stage: G.round && G.round.boss ? G.round.boss.def.stage : undefined }));
+    bind('btnAgain', () => startGame(G.song, G.diff, G.note, { mode: G.round ? G.round.mode : 'solo', stage: G.round && G.round.boss ? G.round.boss.def.stage : undefined, __charOk: true }));
     const toSelect = () => {
       if (settings.play === 'boss') { settings.play = 'solo'; saveSettings(); syncSettingsUI(); }
       applyTheme(null); show('select'); renderSongList(); syncTopBar();

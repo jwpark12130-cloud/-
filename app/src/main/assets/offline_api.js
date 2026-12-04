@@ -641,6 +641,61 @@
     return [200, { ok: true }];
   }
 
+  /* ------------------------------------------------------- live events ---- */
+  /* v7: the admin app is a server feature, so the offline build ships one
+     permanent welcome event and keeps claims per local profile. */
+  function ensureEvents() {
+    if (!Array.isArray(db.events) || !db.events.length) {
+      db.events = [{
+        id: 1,
+        title: 'Uvimmuwan beat v7 오픈 기념',
+        body: '10명의 캐릭터와 12곡의 오리지널 피아노, STAGE 11 FINAL까지!\n오프라인 앱에서도 보상을 받아가세요.',
+        reward_gems: 300, reward_item: '', starts: 0, ends: 0, active: 1, created: now()
+      }];
+      save();
+    }
+  }
+  function eventJson(e, claimed) {
+    return { id: e.id, title: e.title, body: e.body || '', reward_gems: e.reward_gems || 0,
+             reward_item: e.reward_item || '', period: '상시 진행', starts: e.starts || 0,
+             ends: e.ends || 0, claimed: !!claimed };
+  }
+  function apiEvents(headers) {
+    load(); ensureEvents();
+    var u = sessionUser(headers);
+    var out = [];
+    db.events.forEach(function (e) {
+      if (!e.active) return;
+      var claimed = !!(u && u.claims && u.claims[e.id]);
+      out.push(eventJson(e, claimed));
+    });
+    return [200, { ok: true, events: out, offline: true }];
+  }
+  function apiEventClaim(body, headers) {
+    load(); ensureEvents();
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var eid = parseInt(body && body.id, 10) || 0;
+    var ev = null;
+    db.events.forEach(function (e) { if (e.id === eid && e.active) ev = e; });
+    if (!ev) return [404, { ok: false, error: 'no_event' }];
+    if (!u.claims) u.claims = {};
+    if (u.claims[eid]) return [409, { ok: false, error: 'already' }];
+    u.claims[eid] = now();
+    var p = (u.progress && typeof u.progress === 'object') ? u.progress : {};
+    var pg = typeof p.gems === 'number' ? p.gems : (typeof u.gems === 'number' ? u.gems : 0);
+    pg = Math.max(0, Math.min(Math.round(pg) + (ev.reward_gems || 0), 10000000));
+    p.gems = pg;
+    u.progress = p;
+    u.gems = pg;
+    if (ev.reward_item) {
+      p.items = (p.items && typeof p.items === 'object') ? p.items : {};
+      p.items[ev.reward_item] = (parseInt(p.items[ev.reward_item], 10) || 0) + 1;
+    }
+    save();
+    return [200, { ok: true, user: userPublic(u), progress: p, event: eventJson(ev, true) }];
+  }
+
   /* ------------------------------------------------------------- routing -- */
   function handle(method, path, body, headers) {
     var q = '';
@@ -679,6 +734,8 @@
     if (path === 'room/score' && method === 'POST') return apiRoomScore(body, headers);
     if (path === 'room/leave' && method === 'POST') return apiRoomLeave(body, headers);
     if (path.indexOf('room/') === 0) return apiRoomState(path.slice('room/'.length), headers);
+    if (path === 'events') return apiEvents(headers);
+    if (path === 'event/claim' && method === 'POST') return apiEventClaim(body, headers);
     if (path === 'redeem') {
       /* coupon and admin codes are a server feature - there is nothing to
          check against on a phone that is not online */

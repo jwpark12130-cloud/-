@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#05060c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>유뷤무환 리듬 마스터</title>
+<title>Uvimmuwan beat</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -21,13 +21,13 @@
   <section id="scrIntro" class="screen is-active">
     <div class="intro">
       <div class="ring"><i></i><i></i><i></i><b>♪</b></div>
-      <h1>유뷤무환 리듬 마스터<span>RHYTHM PRISM · 33 SONGS</span></h1>
-      <p id="introLine">4레인 리듬 게임 · 멜로디 / 가사 모드 · 보스전 콜앤리스폰스<br>스킨 뽑기 · 출석 선물 · 자작곡 스튜디오 · 2분 연타</p>
+      <h1>Uvimmuwan beat<span>RHYTHM PRISM · 45 SONGS · 10 CHARACTERS</span></h1>
+      <p id="introLine">4레인 리듬 게임 · 45곡 (오리지널 피아노 12곡) · 보스전 STAGE 1–11<br>10명의 캐릭터 · 전용 타격 이펙트 · 뽑기 · 칭호 · 히든 스킨</p>
       <div class="acts">
         <button id="btnIntroStart" class="btn primary">게임 시작</button>
         <button id="btnIntroLogin" class="btn">로그인 / 회원가입</button>
       </div>
-      <div class="tiny" id="introWho">닉네임과 4자리 PIN으로 이 기기에 기록을 저장해요</div>
+      <div class="tiny" id="introWho">닉네임과 4자리 PIN으로 기록을 서버에 저장해요</div>
     </div>
   </section>
 
@@ -57,7 +57,7 @@
       </div>
       <div class="msg" id="authMsg"></div>
       <button id="btnAuthGo" class="btn primary">로그인</button>
-      <p class="tiny">PIN은 이 기기에서 계정 확인에만 쓰고, 계정 파일에는 해시로만 남겨요. 닉네임은 랭킹에 표시됩니다.</p>
+      <p class="tiny">PIN은 계정 확인에만 쓰고 서버에는 해시로 저장해요. 닉네임은 랭킹에 표시됩니다.</p>
     </div>
   </section>
 
@@ -77,7 +77,7 @@
         </svg>
       </div>
       <div class="brand-txt">
-        <h1>유뷤무환<span>RHYTHM PRISM</span></h1>
+        <h1>Uvimmuwan beat<span>RHYTHM PRISM</span></h1>
         <p>4-LANE · <span id="brandSongs">32</span> SONGS · @유뷤무환11</p>
       </div>
       <button id="btnHomeGuide" class="icon" aria-label="게임 설명">?</button>
@@ -109,8 +109,8 @@
 
       <div class="sect">플레이 <b id="homeNoteTag">멜로디 · NORMAL</b></div>
       <div class="tiles">
-        <button class="tile" id="btnGoSelect"><em>🎵</em><span>게임 시작</span><i id="tileSongCount">32곡</i></button>
-        <button class="tile" id="btnGoBoss"><em>👑</em><span>보스전</span><i>1~10</i></button>
+        <button class="tile" id="btnGoSelect"><em>🎵</em><span>게임 시작</span><i id="tileSongCount">45곡</i></button>
+        <button class="tile" id="btnGoBoss"><em>👑</em><span>보스전</span><i>1~11</i></button>
         <button class="tile" id="btnRanking"><em>🏆</em><span>랭킹</span><i>순위표</i></button>
         <button class="tile" id="btnRoom"><em>🌐</em><span>방 대전</span><i>1:1·2:2·4:4</i></button>
       </div>
@@ -140,6 +140,7 @@
 
       <div class="homefoot">
         <button id="btnRedeemOpen">🎁 코드 등록</button>
+        <button id="btnAdminOpen">🛠️ 관리자</button>
         <button id="btnLogout">로그아웃</button>
       </div>
       <p class="tiny" style="text-align:center">기록·보석·스킨은 계정에 저장돼요 · 유뷤무환(@유뷤무환11)</p>
@@ -188,12 +189,12 @@
         </div>
       </div>
       <div class="setup-row">
-        <p class="mp3note">🎧 <span id="mp3Total">33곡 전곡</span> <b>원곡</b> 내장 <i>· 멜로디 / 가사 2모드 × 4난이도</i></p>
+        <p class="mp3note">🎧 <span id="mp3Total">45곡 전곡</span> <b>원곡</b> 내장 <i>· 멜로디 / 가사 2모드 × 4난이도</i></p>
       </div>
     </div>
 
     <div class="list-head">
-      <span>곡 선택 <b id="songCount">32</b></span>
+      <span>곡 선택 <b id="songCount">45</b></span>
       <span id="listModeTag">NORMAL</span>
     </div>
     <div class="song-list" id="songList"></div>
@@ -204,7 +205,7 @@
   <section id="scrBoss" class="screen">
     <div class="res-top">
       <button id="btnBossBack" class="icon" aria-label="뒤로">←</button>
-      <div><h2>보스전 · STAGE 1–10</h2><p>전부 CRAZY · 보스 비트를 기억해 똑같이 치세요</p></div>
+      <div><h2>보스전 · STAGE 1–11</h2><p>각 보스의 고유 노트 스킨을 읽고 똑같이 응답 · STAGE 11은 10명 총공격</p></div>
       <span class="gem">💎 <b id="gemCount3">0</b></span>
     </div>
     <div class="boss-grid" id="bossGrid"></div>
@@ -375,11 +376,13 @@
         <li><b>퀘스트</b>(기본 100 / 스페셜 200 보석)로 보석을 모아 <b>상점</b>에서 아이템과 노트 이펙트를 사세요. 아이템은 하루 30개까지.</li>
         <li>아무 곡이나 <b>PERFECT GAME</b>을 달성하면 그 곡의 <b>스킨</b>이 열립니다.</li>
         <li><b>방 대전</b>은 6자리 코드로 친구를 초대해 1:1 · 2대2 · 4대4로 겨룹니다. 빈 자리는 AI로 채울 수 있어요. <b>협동</b>은 최대 2명까지 같이 플레이해 팀 점수를 합칩니다.</li>
-        <li><b>보스전</b> — 모든 스테이지가 CRAZY. 👀 보스 콜 비트를 기억하고 🎯 똑같이 응답하면 보스 HP가 줄어요.</li>
+        <li><b>보스전</b> — 모든 스테이지가 CRAZY. 👀 보스가 자기 노트 스킨으로 콜 비트를 연주하면 🎯 똑같이 응답해 보스 HP를 줄여요. STAGE 11 FINAL은 10명의 보스가 동시에 몰려옵니다.</li>
+        <li><b>캐릭터</b> — 10명 중 스타터 2명을 고르고, 보스 스테이지를 깨면 나머지가 열려요. 캐릭터마다 전용 타격 이펙트가 있고, 한복·히든 스킨을 입힐 수 있어요.</li>
+        <li><b>칭호</b> — 스테이지·곡·모드에서 PERFECT GAME을 달성하면 칭호를 얻고, 전부 모으면 히든 스킨이 열립니다.</li>
         <li><b>노트 스킨 뽑기 · 출석 선물 · 자작곡 스튜디오 · 2분 스트레스 해소</b>는 홈의 타일에서 열 수 있어요.</li>
         <li><b>내 노래 불러오기</b> — 기기의 음악 파일을 고르면 이 기기에서 멜로디를 분석해 바로 플레이합니다.</li>
       </ul>
-      <p style="opacity:.7">곡: 유뷤무환(@유뷤무환11) 32곡 · 전곡 원곡 수록 · 기록은 계정에 저장됩니다.</p>
+      <p style="opacity:.7">곡: 유뷤무환(@유뷤무환11) 33곡 + AI 오리지널 피아노 12곡 = 45곡 · 기록은 계정에 저장됩니다.</p>
       <button class="btn primary close" id="btnGuideClose">확인</button>
     </div>
   </div>
@@ -572,6 +575,35 @@
     </div>
   </div>
 
+  <!-- ==================== ADMIN ==================== -->
+  <div id="modalAdmin" class="modal">
+    <div class="sheet">
+      <h3>🛠️ 관리자 패널</h3>
+      <div id="adminGate">
+        <p class="sub">관리자 코드가 필요합니다.</p>
+        <div class="field"><label for="inpAdminCode">관리자 코드</label><input id="inpAdminCode" type="password" autocomplete="off" placeholder="관리자 코드"></div>
+        <div class="tiny" id="adminMsg" style="margin-top:8px;min-height:16px"></div>
+        <button id="btnAdminLogin" class="btn primary">확인</button>
+      </div>
+      <div id="adminBody" class="adm hidden">
+        <div class="tiny" id="adminWho">관리자 세션</div>
+        <div class="admbar">
+          <button id="btnAdminRefresh">🔄 새로고침</button>
+          <button id="btnAdminReset" class="warn">🏁 랭킹 초기화</button>
+          <button id="btnAdminClearRooms" class="warn">🚪 방 모두 삭제</button>
+        </div>
+        <h4>공지</h4>
+        <div class="field"><input id="inpAnnounce" type="text" maxlength="120" placeholder="공지 문구"></div>
+        <button id="btnAnnounceSave" class="btn">공지 저장</button>
+        <h4>유저 관리</h4>
+        <div id="admUsers"></div>
+        <h4>방 목록</h4>
+        <div id="admRooms" class="tiny"></div>
+        <button class="btn close" id="btnAdminClose">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== ROOM SONG PICKER ==================== -->
   <div id="modalRoomSong" class="modal">
     <div class="sheet">
@@ -737,5 +769,6 @@
 <script src="songs.js"></script>
 <script src="v6.js"></script>
 <script src="hub.js"></script>
+<script src="v7.js"></script>
 </body>
 </html>
