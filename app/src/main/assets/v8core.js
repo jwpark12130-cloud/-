@@ -763,6 +763,10 @@
     var seen = {};
     chars.forEach(function (c) {
       if (seen[c.id]) return;
+      if (c.id.indexOf('wave') === 0) {
+        var wn = parseInt(c.id.replace('wave', '').split('_')[0], 10);
+        if (!waveUnlocked(wn)) return;      /* a wave joins the pool on its unlock date */
+      }
       seen[c.id] = true;
       var tier = c.id === 'ubimuhwan' ? 'hidden' : charBaseTier(c.id, c.stage ? c.stage - 1 : (c.id.charCodeAt(0) + c.id.length) % 10);
       var item = { id: c.id, name: c.name, kind: 'char', rarity: tier, c1: c.c1, c2: c.c2, char: c.id, art: c.art, alias: c.alias, note: c.id === 'ubimuhwan' ? '타워 150F 전용 · 뽑기에서는 각성 파편' : '' };
@@ -785,6 +789,10 @@
     TIERS.forEach(function (t) { out[t.id] = []; });
     var V = v7();
     (V && V.hanbokSkins ? V.hanbokSkins : []).forEach(function (s) {
+      if (s.char && s.char.indexOf('wave') === 0) {
+        var wn = parseInt(s.char.replace('wave', '').split('_')[0], 10);
+        if (!waveUnlocked(wn)) return;
+      }
       var tier = charTierOf(s.char);
       if (tier === 'hidden') tier = 'special';
       (out[tier] || out.rare2).push({ id: s.id, name: s.name, kind: 'skin', rarity: tier, c1: s.c1, c2: s.c2, char: s.char });

@@ -1619,7 +1619,7 @@
     if (!grid) return;
     grid.innerHTML = '';
     CHARACTERS.forEach(function (c) {
-      if (c.v8only) return;
+      if (c.v8only && !v.chars[c.id]) return;   /* v8 roster shows only the ones you own */
       var owned = !!v.chars[c.id];
       var card = document.createElement('button');
       card.type = 'button';
