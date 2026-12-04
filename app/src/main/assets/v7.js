@@ -2793,6 +2793,9 @@
       space: 275, neon: 300, autumn: 24, summer: 165, night: 230, stars: hue }[kind];
     hue = Math.round(bias + ((h >> 8) % 40) - 20);
     var sat = 55 + (h >> 16) % 30;
+    var accentHue = { sparks: 42, fireflies: 74, spring: 340, snow: 198, rain: 200,
+      ocean: 172, space: 288, neon: 186, autumn: 38, summer: 54, night: 46 }[kind];
+    if (accentHue === undefined) accentHue = hue + 165;
     return {
       id: 'custom', custom: true, prompt: text, kind: kind, hits: hits,
       name: text ? (text.length > 12 ? text.slice(0, 12) + '…' : text) : '나만의 테마',
@@ -2803,7 +2806,7 @@
       c1: hsl(hue, Math.min(70, sat), 7),
       c2: hsl(hue + 38, Math.min(80, sat + 12), 22),
       glow: hsl(hue + 18, 92, 68),
-      accent: hsl(hue + 168, 92, 70),
+      accent: hsl(accentHue + ((h >> 4) % 18) - 9, 92, 70),
       tag: '프롬프트 테마'
     };
   }
@@ -3072,12 +3075,12 @@
         var fxx = p.x * W + Math.sin(t * 0.4 + p.p) * 40;
         var fyy = p.y * H + Math.cos(t * 0.33 + p.p * 2) * 30;
         var glowA = 0.35 + 0.5 * Math.abs(Math.sin(t * 1.1 + p.p));
-        var fg = ctx.createRadialGradient(fxx, fyy, 0, fxx, fyy, 9 + p.z * 10);
+        var fg = ctx.createRadialGradient(fxx, fyy, 0, fxx, fyy, 6 + p.z * 7);
         fg.addColorStop(0, colorA(th.accent, glowA));
         fg.addColorStop(1, colorA(th.accent, 0));
         ctx.fillStyle = fg;
         ctx.beginPath();
-        ctx.arc(fxx, fyy, 12 + p.z * 10, 0, Math.PI * 2);
+        ctx.arc(fxx, fyy, 9 + p.z * 8, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
