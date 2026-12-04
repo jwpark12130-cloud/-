@@ -3801,9 +3801,17 @@
       return true;
     }
     /* In the app the <a> already points at the party mini-app
-       (pickle://mini-app?id=...), so the tap is left alone.  Without the id the
-       link can only explain where it opens. */
-    if (PARTY.miniAppId) return true;
+       (pickle://mini-app?id=...), so the tap is left alone.  If the screen is
+       still here a moment later the address did not open anything, so point at
+       the tab list instead of leaving a dead tap. */
+    if (PARTY.miniAppId) {
+      setTimeout(function () {
+        if (document.visibilityState === 'visible') {
+          toast('🎮 U.M Party 100은 앱 하단 탭에서 바로 열 수 있어요', 2800);
+        }
+      }, 700);
+      return true;
+    }
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
     toast('🎮 U.M Party 100은 유뷤무환 리듬 앱(APK)에서 열 수 있어요', 3400);
     return false;
