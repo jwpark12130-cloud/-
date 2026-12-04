@@ -696,6 +696,107 @@
     return [200, { ok: true, user: userPublic(u), progress: p, event: eventJson(ev, true) }];
   }
 
+  /* ------------------------------------------------- awakening tokens ---- */
+  function isoWeek() {
+    var d = new Date();
+    var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    var day = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    var y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    var w = Math.ceil(((t - y0) / 86400000 + 1) / 7);
+    return t.getUTCFullYear() + '-W' + (w < 10 ? '0' : '') + w;
+  }
+  function tokenState(u) {
+    var week = isoWeek();
+    var p = (u.progress && typeof u.progress === 'object') ? u.progress : {};
+    var v7 = (p.v7 && typeof p.v7 === 'object') ? p.v7 : {};
+    var tokens = typeof v7.tokens === 'number' ? v7.tokens
+      : (typeof u.tokens === 'number' ? u.tokens : 0);
+    if (typeof u.tokens !== 'number' || u.tokens < tokens) u.tokens = tokens;
+    if (u.tokenWeek !== week) { u.tokenWeek = week; u.tokenBought = 0; }
+    if (!u.tokenBought) u.tokenBought = 0;
+    return { week: week, bought: u.tokenBought, tokens: tokens };
+  }
+  function apiTokensInfo(headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var t = tokenState(u);
+    save();
+    return [200, { ok: true, week: t.week, bought: t.bought, left: Math.max(0, 3 - t.bought),
+                   tokens: t.tokens, pack: 100, price: 10 }];
+  }
+  function apiTokensBuy(headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var t = tokenState(u);
+    if (t.bought >= 3) return [200, { ok: false, error: 'limit', week: t.week, bought: t.bought }];
+    var gems = typeof u.gems === 'number' ? u.gems : 0;
+    if (gems < 10) return [200, { ok: false, error: 'gems', week: t.week, bought: t.bought }];
+    u.gems = gems - 10;
+    u.tokens = Math.max(t.tokens, u.tokens || 0) + 100;
+    u.tokenBought = t.bought + 1;
+    var p = (u.progress && typeof u.progress === 'object') ? u.progress : {};
+    p.gems = u.gems;
+    var v7 = (p.v7 && typeof p.v7 === 'object') ? p.v7 : {};
+    v7.tokens = u.tokens;
+    p.v7 = v7;
+    u.progress = p;
+    save();
+    return [200, { ok: true, week: t.week, bought: u.tokenBought, left: Math.max(0, 2 - t.bought),
+                   tokens: u.tokens, user: userPublic(u), progress: p }];
+  }
+
+  /* ------------------------------------------------------------- chat ---- */
+  var CHAT_CHAR = ['haru', 'mio', 'zero', 'yuri', 'kai', 'byeol', 'noa', 'sera', 'ren', 'arin'];
+  var CHAT_LINES = ['ㅋㅋ 좋다!', '나도 그 곡 좋아해', '이번 판은 내가 이길게', '콤보 몇까지 갔어?',
+    '각성했어? 나도 모으는 중', '리듬 감 좋은데?', '한 판 더 하자', '오늘 보스 깼다!',
+    'NEON GALAXY 어려워 ㅠㅠ', '같이 방 만들래?'];
+
+  function chatList(q, headers) {
+    load();
+    if (!Array.isArray(db.chat)) db.chat = [];
+    var room = queryParam(q, 'room') || '';
+    var after = parseInt(queryParam(q, 'after') || '0', 10) || 0;
+    var u = sessionUser(headers);
+    var rows = db.chat.filter(function (m) { return m.room === room && m.id > after; })
+      .sort(function (a, b) { return a.id - b.id; }).slice(-60);
+    return [200, { ok: true, offline: true, room: room, messages: rows.map(function (m) {
+      return { id: m.id, nickname: m.nick, char_id: m.char, message: m.text, at: m.at, mine: !!(u && m.uid === u.id) };
+    }) }];
+  }
+
+  function chatPush(uid, nick, charId, text, room, at) {
+    if (!Array.isArray(db.chat)) db.chat = [];
+    var id = (db.nextChatId = (db.nextChatId || 0) + 1);
+    var m = { id: id, room: room, uid: uid, nick: nick, char: charId || '', text: text, at: at || now() };
+    db.chat.push(m);
+    if (db.chat.length > 400) db.chat = db.chat.slice(-400);
+    return m;
+  }
+
+  function apiChatSend(body, headers) {
+    load();
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var text = String((body && body.message) || '').trim().slice(0, 200);
+    if (!text) return [400, { ok: false, error: 'empty' }];
+    var room = String((body && body.room) || '').slice(0, 12);
+    var charId = String((body && body.char_id) || '').slice(0, 20);
+    var m = chatPush(u.id, u.nickname, charId, text, room);
+    /* an AI rival answers now and then so the offline lobby feels alive */
+    var reply = null;
+    if (Math.random() < 0.55) {
+      var r = RIVALS[Math.floor(Math.random() * RIVALS.length)];
+      var line = CHAT_LINES[Math.floor(Math.random() * CHAT_LINES.length)];
+      reply = chatPush(-1 - Math.floor(Math.random() * 9), r.name, CHAT_CHAR[Math.floor(Math.random() * CHAT_CHAR.length)],
+        line, room, now() + 1);
+    }
+    save();
+    return [200, { ok: true, offline: true,
+      message: { id: m.id, nickname: m.nick, char_id: m.char, message: m.text, at: m.at, mine: true },
+      reply: reply ? { id: reply.id, nickname: reply.nick, char_id: reply.char, message: reply.text, at: reply.at, mine: false } : null }];
+  }
+
   /* ------------------------------------------------------------- routing -- */
   function handle(method, path, body, headers) {
     var q = '';
@@ -734,6 +835,12 @@
     if (path === 'room/score' && method === 'POST') return apiRoomScore(body, headers);
     if (path === 'room/leave' && method === 'POST') return apiRoomLeave(body, headers);
     if (path.indexOf('room/') === 0) return apiRoomState(path.slice('room/'.length), headers);
+    if (path === 'chat') {
+      if (method === 'POST') return apiChatSend(body, headers);
+      return chatList(q, headers);
+    }
+    if (path === 'tokens/info') return apiTokensInfo(headers);
+    if (path === 'tokens/buy' && method === 'POST') return apiTokensBuy(headers);
     if (path === 'events') return apiEvents(headers);
     if (path === 'event/claim' && method === 'POST') return apiEventClaim(body, headers);
     if (path === 'redeem') {

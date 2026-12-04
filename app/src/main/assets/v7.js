@@ -51,85 +51,111 @@
      1. THE TEN CHARACTERS
      ====================================================================== */
   var CHARACTERS = [
-    { id: 'haru', name: '하루', en: 'HARU', stage: 1, alias: 'BEAT SLIME', quote: '박자만 믿어! 리듬은 친구야',
-      c1: '#ffd166', c2: '#ff8a5c', hair: '#6b3f2a', hair2: '#8a5236', eye: '#ff9f1c',
+    { id: 'haru', name: '강시우', en: 'SIWOO', gender: 'm', stage: 1, alias: 'BEAT SLIME', quote: '박자만 믿어! 리듬은 친구야',
+      c1: '#ffd166', c2: '#ff8a5c', hair: '#2f2119', hair2: '#4d3527', eye: '#ff9f1c',
       jacket: '#2b3350', jacket2: '#39456b', ribbon: '#ffd166', skin: '#ffe0c9', skin2: '#f6c8ab',
-      style: 'short', acc: 'star', mouth: 'smile', shape: 'heart', effect: 'petal' },
-    { id: 'mio', name: '미오', en: 'MIO', stage: 2, alias: 'NEON WYVERN', quote: '번개처럼 내려와, 한 번에 끝내줄게',
+      style: 'm_short', acc: 'phones', mouth: 'smile', shape: 'heart', effect: 'petal', ability: 'perfect', tilt: -2 },
+    { id: 'mio', name: '윤서진', en: 'SEOJIN', gender: 'f', stage: 2, alias: 'NEON WYVERN', quote: '번개처럼 내려와, 한 번에 끝내줄게',
       c1: '#7bd1ff', c2: '#4b7bff', hair: '#2f6fb5', hair2: '#255a95', eye: '#2fe6ff',
       jacket: '#23324f', jacket2: '#31466b', ribbon: '#7bd1ff', skin: '#ffe3d0', skin2: '#f7cbb3',
-      style: 'long', acc: 'phones', mouth: 'smirk', shape: 'bolt', effect: 'bolt' },
-    { id: 'zero', name: '제로', en: 'ZERO', stage: 3, alias: 'GLITCH HOUND', quote: '오류? 그게 내 이름이야',
+      style: 'f_long', acc: 'star', mouth: 'smirk', shape: 'bolt', effect: 'bolt', eyeStyle: 'sharp', ability: 'score', tilt: 2 },
+    { id: 'zero', name: '한도윤', en: 'DOYOON', gender: 'm', stage: 3, alias: 'GLITCH HOUND', quote: '오류? 그게 내 이름이야',
       c1: '#ff3b5c', c2: '#ff8a5c', hair: '#1c1c24', hair2: '#2c2c3a', eye: '#ff4b5c',
       jacket: '#2a2333', jacket2: '#3b3048', ribbon: '#ff3b5c', skin: '#ffe2cf', skin2: '#f4c6ac',
-      style: 'messy', acc: 'glasses', mouth: 'flat', shape: 'pixel', effect: 'pixel' },
-    { id: 'yuri', name: '유리', en: 'YURI', stage: 4, alias: 'MIRROR SHADE', quote: '거울 속의 나도 널 이길 거야',
-      c1: '#9d8cff', c2: '#c8b6ff', hair: '#d9d6f0', hair2: '#b9b3e0', eye: '#7c5cff',
+      style: 'm_messy', acc: 'glasses', mouth: 'flat', shape: 'pixel', effect: 'pixel', ability: 'boss', tilt: -3 },
+    { id: 'yuri', name: '서하린', en: 'HARIN', gender: 'f', stage: 4, alias: 'MIRROR SHADE', quote: '거울 속의 나도 널 이길 거야',
+      c1: '#9d8cff', c2: '#c8b6ff', hair: '#e3e0f5', hair2: '#b9b3e0', eye: '#7c5cff',
       jacket: '#2b2b45', jacket2: '#3a3a5e', ribbon: '#9d8cff', skin: '#ffe6d8', skin2: '#f5cfbc',
-      style: 'bob', acc: 'mirror', mouth: 'smile', shape: 'prism', effect: 'shard' },
-    { id: 'kai', name: '카이', en: 'KAI', stage: 5, alias: 'ORBITAL REAPER', quote: '궤도를 벗어날 생각은 없어',
-      c1: '#ff5d8f', c2: '#ffb86b', hair: '#ff7aa2', hair2: '#e85c86', eye: '#ff5d8f',
+      style: 'f_bob', acc: 'mirror', mouth: 'smile', shape: 'prism', effect: 'shard', eyeStyle: 'round', ability: 'shield', tilt: 0 },
+    { id: 'kai', name: '백현우', en: 'HYUNWOO', gender: 'm', stage: 5, alias: 'ORBITAL REAPER', quote: '궤도를 벗어날 생각은 없어',
+      c1: '#ff5d8f', c2: '#ffb86b', hair: '#ff7aa2', hair2: '#d95c86', eye: '#ff5d8f',
       jacket: '#30263a', jacket2: '#432f4f', ribbon: '#ff5d8f', skin: '#ffe1cd', skin2: '#f6c8ae',
-      style: 'twin', acc: 'ribbon', mouth: 'smirk', shape: 'ring', effect: 'orbit' },
-    { id: 'byeol', name: '별이', en: 'BYEOL', stage: 6, alias: 'STAR CURRENT', quote: '별을 세는 동안 노래할게',
-      c1: '#ffd93d', c2: '#ffe066', hair: '#3a2f1d', hair2: '#5a4526', eye: '#ffd93d',
+      style: 'm_swept', acc: 'earring', mouth: 'smirk', shape: 'ring', effect: 'orbit', ability: 'gem', tilt: 3 },
+    { id: 'byeol', name: '정유나', en: 'YUNA', gender: 'f', stage: 6, alias: 'STAR CURRENT', quote: '별을 세는 동안 노래할게',
+      c1: '#ffd93d', c2: '#ffe066', hair: '#4a3720', hair2: '#6b4f2c', eye: '#ffd93d',
       jacket: '#2f3350', jacket2: '#41466b', ribbon: '#ffd93d', skin: '#ffe4cf', skin2: '#f7cdb2',
-      style: 'ponytail', acc: 'star', mouth: 'smile', shape: 'star', effect: 'stardust' },
-    { id: 'noa', name: '노아', en: 'NOA', stage: 7, alias: 'BLACKHOLE CORE', quote: '끌어당길게, 내 리듬 속으로',
-      c1: '#6a4cff', c2: '#a06bff', hair: '#241a3a', hair2: '#35264f', eye: '#7c5cff',
+      style: 'f_pony', acc: 'ribbon', mouth: 'smile', shape: 'star', effect: 'stardust', eyeStyle: 'droop', ability: 'hold', tilt: -2 },
+    { id: 'noa', name: '최태양', en: 'TAEYANG', gender: 'm', stage: 7, alias: 'BLACKHOLE CORE', quote: '끌어당길게, 내 리듬 속으로',
+      c1: '#6a4cff', c2: '#a06bff', hair: '#241a3a', hair2: '#382a55', eye: '#8c6bff',
       jacket: '#1f2233', jacket2: '#2c3049', ribbon: '#6a4cff', skin: '#f3d8cd', skin2: '#e0b9ac',
-      style: 'wavy', acc: 'moon', mouth: 'flat', shape: 'void', effect: 'void' },
-    { id: 'sera', name: '세라', en: 'SERA', stage: 8, alias: 'PRISM QUEEN', quote: '무지개로 장식해 줄게, 무대 위에서',
-      c1: '#ff5d9e', c2: '#7c8cff', hair: '#f7d6ff', hair2: '#dcb2ee', eye: '#ff7ab8',
+      style: 'm_wavy', acc: 'choker', mouth: 'flat', shape: 'void', effect: 'void', ability: 'great', tilt: 1 },
+    { id: 'sera', name: '임채원', en: 'CHAEWON', gender: 'f', stage: 8, alias: 'PRISM QUEEN', quote: '무지개로 장식해 줄게, 무대 위에서',
+      c1: '#ff5d9e', c2: '#7c8cff', hair: '#e8c8ff', hair2: '#c9a2e6', eye: '#ff7ab8',
       jacket: '#2c2a44', jacket2: '#3d3a5c', ribbon: '#ff5d9e', skin: '#ffe3d5', skin2: '#f7c9b7',
-      style: 'long2', acc: 'flower', mouth: 'smile', shape: 'prism', effect: 'prism' },
-    { id: 'ren', name: '렌', en: 'REN', stage: 9, alias: 'OVERDRIVE MASTER', quote: '풀 스로틀, 멈추는 법은 없어',
-      c1: '#00e5ff', c2: '#00ffb3', hair: '#14161f', hair2: '#1f2330', eye: '#00e5ff',
+      style: 'f_wavy', acc: 'flower', mouth: 'smile', shape: 'prism', effect: 'prism', eyeStyle: 'cat', ability: 'token', tilt: 2 },
+    { id: 'ren', name: '박지호', en: 'JIHO', gender: 'm', stage: 9, alias: 'OVERDRIVE MASTER', quote: '풀 스로틀, 멈추는 법은 없어',
+      c1: '#00e5ff', c2: '#00ffb3', hair: '#14161f', hair2: '#232a3a', eye: '#00e5ff',
       jacket: '#1c2330', jacket2: '#283244', ribbon: '#00e5ff', skin: '#ffdcc4', skin2: '#efbf9f',
-      style: 'undercut', acc: 'choker', mouth: 'smirk', shape: 'cube', effect: 'neon' },
-    { id: 'arin', name: '아린', en: 'ARIN', stage: 10, alias: 'FINAL PRISM', quote: '마지막 음까지, 함께 부를래',
+      style: 'm_undercut', acc: 'headband', mouth: 'smirk', shape: 'cube', effect: 'neon', ability: 'guard', tilt: -3 },
+    { id: 'arin', name: '송아라', en: 'ARA', gender: 'f', stage: 10, alias: 'FINAL PRISM', quote: '마지막 음까지, 함께 부를래',
       c1: '#ffe066', c2: '#fff6c9', hair: '#f3e6c8', hair2: '#d8c69b', eye: '#ffb400',
       jacket: '#26304a', jacket2: '#36425f', ribbon: '#ffe066', skin: '#ffe6d6', skin2: '#f6cfbb',
-      style: 'bun', acc: 'binyeo', mouth: 'smile', shape: 'crown', effect: 'crown' }
+      style: 'f_bun', acc: 'binyeo', mouth: 'smile', shape: 'crown', effect: 'crown', eyeStyle: 'soft', ability: 'all', tilt: 1 }
   ];
   var CHAR_BY_ID = {};
   CHARACTERS.forEach(function (c) { CHAR_BY_ID[c.id] = c; });
   function charByStage(stage) { return CHARACTERS.filter(function (c) { return c.stage === stage; })[0] || null; }
 
+  /* --------------------------- character abilities ---------------------- */
+  var ABILITY_DEFS = {
+    perfect: { name: '퍼펙트 존', icon: '🎯', desc: 'PERFECT 판정 시간이 넓어져요', stat: 'PERFECT 판정', unit: 'ms', digits: 1,
+      val: function (l, aw) { return 95 * (1 + 0.03 * (l - 1)) * (aw ? 1.15 : 1); } },
+    score: { name: '콤보 배율', icon: '🔥', desc: '노트 점수 배율이 올라가요', stat: '점수 배율', unit: '%', digits: 0,
+      val: function (l, aw) { return (1 + 0.02 * (l - 1) + (aw ? 0.10 : 0)) * 100; } },
+    boss: { name: '보스 킬러', icon: '👑', desc: '보스에게 주는 피해가 커져요', stat: '보스 피해', unit: '%', digits: 0,
+      val: function (l, aw) { return (1 + 0.05 * (l - 1) + (aw ? 0.25 : 0)) * 100; } },
+    shield: { name: '미스 실드', icon: '🛡', desc: '한 곡에서 MISS를 GOOD으로 막아줘요', stat: '미스 방어', unit: '회', digits: 0,
+      val: function (l, aw) { return 1 + Math.floor((l - 1) / 2) + (aw ? 2 : 0); } },
+    gem: { name: '보석 수집', icon: '💎', desc: '곡을 끝낼 때 보너스 보석을 받아요', stat: '클리어 보너스', unit: '💎', digits: 0,
+      val: function (l, aw) { return 2 * (l - 1) + (aw ? 10 : 0); } },
+    hold: { name: '롱노트 장인', icon: '🎼', desc: '홀드 노트 점수가 올라가요', stat: '홀드 점수', unit: '%', digits: 0,
+      val: function (l, aw) { return (1 + 0.06 * (l - 1) + (aw ? 0.30 : 0)) * 100; } },
+    great: { name: '그레이트 존', icon: '✨', desc: 'GREAT 판정 시간이 넓어져요', stat: 'GREAT 판정', unit: 'ms', digits: 1,
+      val: function (l, aw) { return 155 * (1 + 0.04 * (l - 1)) * (aw ? 1.10 : 1); } },
+    token: { name: '각성 수집가', icon: '🔮', desc: '곡을 끝낼 때 각성 토큰을 더 받아요', stat: '토큰 보너스', unit: '개', digits: 0,
+      val: function (l, aw) { return 10 + Math.floor((l - 1) * 0.5) + (aw ? 5 : 0); } },
+    guard: { name: '가디언', icon: '🛡', desc: '보스전에서 내 HP가 덜 줄어요', stat: '받는 피해', unit: '%', digits: 0,
+      val: function (l, aw) { return (1 - 0.04 * (l - 1) - (aw ? 0.10 : 0)) * 100; } },
+    all: { name: '올라운드', icon: '🌈', desc: '모든 점수가 조금씩 올라가요', stat: '전체 점수', unit: '%', digits: 0,
+      val: function (l, aw) { return (1 + 0.015 * (l - 1) + (aw ? 0.10 : 0)) * 100; } }
+  };
+  var MAX_LEVEL = 10, AWAKEN_COST = 100, TOKEN_PACK = 100, TOKEN_PACK_GEMS = 10, TOKEN_WEEK_CAP = 3;
+  function upgradeCost(lv) { return lv <= 3 ? 100 : lv <= 6 ? 200 : 500; }
+
   /* ----------------------------- SVG art -------------------------------- */
   var svgSeq = 0;
-  var svgCache = {};
-  var SHAPES_OK = { pill: 1, slim: 1, orb: 1, cube: 1, bolt: 1, pick: 1, flame: 1, petal: 1, ring: 1, star: 1, prism: 1, pixel: 1, rune: 1, heart: 1, skull: 1, crown: 1, plasma: 1 };
 
   function hairBack(c, v) {
     var h = 'url(#hair' + v.uid + ')';
     switch (c.style) {
-      case 'short':
-        return '<ellipse cx="100" cy="108" rx="53" ry="54" fill="' + h + '"/>' +
-          '<path d="M47 118 q-6 46 10 62 q-2 -40 8 -54 z" fill="' + h + '"/>' +
-          '<path d="M153 118 q6 46 -10 62 q2 -40 -8 -54 z" fill="' + h + '"/>';
-      case 'long':
+      case 'm_short':
+        return '<path d="M52 118 q-2 -56 48 -56 q50 0 48 56 q-3 -20 -17 -29 q-15 8 -31 3 q-17 -5 -31 3 q-14 9 -17 23 z" fill="' + h + '"/>' +
+          '<path d="M54 112 l-2 16 l7 -3 z" fill="' + h + '"/>' +
+          '<path d="M146 112 l2 16 l-7 -3 z" fill="' + h + '"/>';
+      case 'm_messy':
+        return '<path d="M50 116 l-6 -22 l14 5 l-3 -22 l15 9 l3 -23 l12 15 l6 -22 l9 19 l12 -16 l3 24 l14 -9 l-1 24 l13 -4 l-5 30 q-1 16 -13 24 l-58 0 q-13 -8 -15 -24 z" fill="' + h + '"/>';
+      case 'm_swept':
+        return '<path d="M52 116 q-2 -54 48 -54 q50 0 48 54 q-4 -22 -19 -30 q-22 10 -46 4 q-16 -2 -26 12 z" fill="' + h + '"/>' +
+          '<path d="M148 100 q14 10 12 32 q-6 -18 -16 -26 z" fill="' + h + '"/>';
+      case 'm_wavy':
+        return '<path d="M50 116 q-2 -54 50 -54 q52 0 50 54 l-2 14 q-8 -26 -22 -32 q-16 8 -34 4 q-18 -4 -30 6 q-10 8 -12 22 z" fill="' + h + '"/>' +
+          '<path d="M56 126 q-4 14 4 18 q2 -12 0 -18 z" fill="' + h + '"/>' +
+          '<path d="M144 126 q4 14 -4 18 q-2 -12 0 -18 z" fill="' + h + '"/>';
+      case 'm_undercut':
+        return '<path d="M54 112 q2 -50 46 -50 q44 0 46 50 l-4 4 q-6 -18 -18 -24 q-14 6 -28 2 q-14 -4 -26 4 q-10 6 -12 20 z" fill="' + h + '"/>' +
+          '<path d="M52 114 q0 12 3 16 l4 -14 z" fill="' + c.hair2 + '" opacity=".55"/>' +
+          '<path d="M148 114 q0 12 -3 16 l-4 -14 z" fill="' + c.hair2 + '" opacity=".55"/>';
+      case 'f_long':
         return '<path d="M44 108 q0 -62 56 -62 q56 0 56 62 l4 104 q-16 10 -30 2 l-4 -78 l-8 6 l-6 -10 l-24 4 l-24 -4 l-6 10 l-8 -6 l-4 78 q-14 8 -30 -2 z" fill="' + h + '"/>';
-      case 'bob':
+      case 'f_bob':
         return '<path d="M46 110 q0 -58 54 -58 q54 0 54 58 q2 34 -8 48 q-8 -30 -18 -38 q-28 12 -56 0 q-10 8 -18 38 q-10 -14 -8 -48 z" fill="' + h + '"/>';
-      case 'messy':
-        return '<path d="M46 112 l-6 -30 l14 8 l-2 -26 l16 10 l4 -24 l14 14 l8 -22 l10 20 l12 -16 l6 24 l16 -12 l0 26 l14 -6 l-2 34 q0 22 -14 34 l-72 0 q-16 -14 -18 -34 z" fill="' + h + '"/>';
-      case 'twin':
-        return '<ellipse cx="58" cy="196" rx="20" ry="46" fill="' + h + '"/>' +
-          '<ellipse cx="142" cy="196" rx="20" ry="46" fill="' + h + '"/>' +
-          '<ellipse cx="100" cy="106" rx="54" ry="54" fill="' + h + '"/>';
-      case 'ponytail':
+      case 'f_pony':
         return '<path d="M146 86 q34 6 32 52 q-2 44 -22 70 q10 -46 0 -72 q-8 -26 -22 -34 z" fill="' + h + '"/>' +
           '<ellipse cx="100" cy="106" rx="53" ry="53" fill="' + h + '"/>';
-      case 'wavy':
+      case 'f_wavy':
         return '<path d="M44 108 q0 -60 56 -60 q56 0 56 60 l2 86 q-8 14 -18 4 q-6 16 -16 6 q-8 14 -18 2 q-10 12 -18 -2 q-10 10 -16 -6 q-10 10 -18 -4 z" fill="' + h + '"/>';
-      case 'long2':
-        return '<path d="M42 112 q-4 -64 58 -64 q62 0 58 64 l6 92 q-14 8 -22 -4 l-8 10 q-6 -12 -14 -4 l-8 -66 l-24 0 l-8 66 q-8 -8 -14 4 l-8 -10 q-8 12 -22 4 z" fill="' + h + '"/>';
-      case 'undercut':
-        return '<path d="M48 104 q4 -52 52 -52 q48 0 52 52 l-4 16 q-24 -20 -48 -20 q-24 0 -48 20 z" fill="' + h + '"/>' +
-          '<path d="M50 120 q50 -18 100 0 l0 10 q-50 -16 -100 0 z" fill="' + c.hair2 + '" opacity=".55"/>';
-      case 'bun':
-        return '<circle cx="100" cy="52" r="22" fill="' + h + '"/>' +
+      case 'f_bun':
+        return '<circle cx="100" cy="50" r="23" fill="' + h + '"/>' +
           '<ellipse cx="100" cy="108" rx="53" ry="53" fill="' + h + '"/>';
       default:
         return '<ellipse cx="100" cy="108" rx="53" ry="54" fill="' + h + '"/>';
@@ -139,28 +165,30 @@
   function hairFront(c, v) {
     var h = 'url(#hair' + v.uid + ')';
     switch (c.style) {
-      case 'short':
-        return '<path d="M52 96 q10 -46 48 -46 q40 0 48 46 q-16 -16 -34 -14 q-10 12 -22 12 q-14 0 -22 -12 q-10 2 -18 14 z" fill="' + h + '"/>' +
-          '<path d="M64 82 q18 -22 40 -20 q-14 8 -18 22 q-12 2 -22 -2 z" fill="#fff" opacity=".12"/>';
-      case 'long':
-        return '<path d="M50 100 q6 -52 50 -52 q46 0 50 52 q-12 -24 -30 -26 q-8 12 -24 14 q-16 -2 -24 -14 q-14 4 -22 26 z" fill="' + h + '"/>' +
-          '<path d="M74 62 q26 -12 52 2 q-24 -4 -52 -2 z" fill="#fff" opacity=".14"/>';
-      case 'bob':
+      case 'm_short':
+        return '<path d="M56 104 q-1 -48 44 -48 q45 0 44 48 q-6 -12 -17 -10 q-5 9 -13 11 l-7 -13 l-10 13 l-8 -13 q-17 -1 -26 12 z" fill="' + h + '"/>' +
+          '<path d="M64 88 q16 -20 36 -20 q-14 8 -18 22 q-10 2 -18 -2 z" fill="#fff" opacity=".10"/>';
+      case 'm_messy':
+        return '<path d="M54 102 q0 -50 46 -50 q46 0 46 50 q-4 -10 -12 -8 l-4 14 l-10 -18 l-8 18 l-10 -16 l-10 14 l-8 -12 q-12 -4 -18 8 z" fill="' + h + '"/>';
+      case 'm_swept':
+        return '<path d="M54 104 q-1 -50 46 -50 q47 0 46 50 q-8 -18 -24 -22 q-30 14 -54 8 q-8 4 -14 14 z" fill="' + h + '"/>' +
+          '<path d="M62 82 q30 -14 62 0 q-32 -6 -62 0 z" fill="#fff" opacity=".14"/>';
+      case 'm_wavy':
+        return '<path d="M54 104 q-1 -50 46 -50 q47 0 46 50 q-6 -12 -18 -10 q-6 10 -14 10 q-8 0 -14 -10 q-12 -2 -18 10 z" fill="' + h + '"/>';
+      case 'm_undercut':
+        return '<path d="M56 102 q0 -46 44 -46 q44 0 44 46 q-6 -10 -16 -10 q-6 8 -14 9 q-8 1 -14 -9 q-10 0 -16 8 z" fill="' + h + '"/>' +
+          '<path d="M58 98 q10 -8 20 -8 l0 5 q-10 1 -20 3 z" fill="' + c.c1 + '" opacity=".8"/>';
+      case 'f_long':
+        return '<path d="M50 100 q6 -52 50 -52 q46 0 50 52 q-14 -24 -32 -26 q-10 14 -26 14 q-16 0 -24 -14 q-12 4 -18 26 z" fill="' + h + '"/>' +
+          '<path d="M74 62 q26 -12 52 2 q-24 -4 -52 -2 z" fill="#fff" opacity=".16"/>';
+      case 'f_bob':
         return '<path d="M52 100 q4 -50 48 -50 q44 0 48 50 q-10 -20 -26 -24 q-10 10 -24 10 q-14 0 -24 -10 q-14 4 -22 24 z" fill="' + h + '"/>';
-      case 'messy':
-        return '<path d="M54 96 q6 -46 46 -46 q42 0 46 46 q-10 -18 -26 -20 l-10 12 l-10 -14 l-12 14 l-10 -12 q-16 2 -24 20 z" fill="' + h + '"/>';
-      case 'twin':
-        return '<path d="M52 100 q8 -50 48 -50 q42 0 48 50 q-14 -20 -30 -22 q-8 10 -20 10 q-12 0 -20 -10 q-14 2 -26 22 z" fill="' + h + '"/>';
-      case 'ponytail':
+      case 'f_pony':
         return '<path d="M52 98 q8 -48 48 -48 q40 0 48 48 q-14 -20 -30 -22 q-10 12 -22 12 q-12 0 -20 -12 q-14 2 -24 22 z" fill="' + h + '"/>' +
-          '<path d="M146 88 q18 -4 28 8 q-16 0 -28 -8 z" fill="' + h + '"/>';
-      case 'wavy':
-        return '<path d="M50 102 q6 -54 50 -54 q46 0 50 54 q-10 -26 -28 -28 q-10 12 -22 12 q-12 0 -22 -12 q-16 4 -28 28 z" fill="' + h + '"/>';
-      case 'long2':
+          '<path d="M144 86 q16 -4 26 6 q-14 0 -26 -6 z" fill="' + h + '"/>';
+      case 'f_wavy':
         return '<path d="M48 104 q4 -56 52 -56 q50 0 52 56 q-12 -26 -30 -30 q-8 16 -22 16 q-16 0 -24 -16 q-16 6 -28 30 z" fill="' + h + '"/>';
-      case 'undercut':
-        return '<path d="M56 90 q10 -40 44 -40 q34 0 44 40 q-12 -18 -26 -18 q-10 8 -18 8 q-8 0 -18 -8 q-14 0 -26 18 z" fill="' + h + '"/>';
-      case 'bun':
+      case 'f_bun':
         return '<path d="M52 100 q6 -50 48 -50 q44 0 48 50 q-12 -22 -28 -24 q-10 10 -22 10 q-12 0 -20 -10 q-16 2 -26 24 z" fill="' + h + '"/>';
       default:
         return '<path d="M52 100 q6 -50 48 -50 q44 0 48 50 q-12 -22 -28 -24 q-10 10 -22 10 q-12 0 -20 -10 q-16 2 -26 24 z" fill="' + h + '"/>';
@@ -203,6 +231,13 @@
       case 'binyeo':
         return '<path d="M128 58 l30 -12" stroke="' + c.c1 + '" stroke-width="4" stroke-linecap="round"/>' +
           '<circle cx="130" cy="58" r="5" fill="' + c.c2 + '" stroke="#fff" stroke-width="1.2"/>';
+      case 'earring':
+        return '<circle cx="146" cy="132" r="3" fill="' + c.c1 + '" stroke="#fff" stroke-width="1"/>' +
+          '<path d="M146 136 l0 8" stroke="' + c.c1 + '" stroke-width="1.6"/>' +
+          '<circle cx="146" cy="146" r="2.4" fill="#fff" opacity=".9"/>';
+      case 'headband':
+        return '<path d="M54 84 q46 -26 92 0" fill="none" stroke="' + c.c1 + '" stroke-width="6" stroke-linecap="round" opacity=".9"/>' +
+          '<rect x="126" y="76" width="18" height="9" rx="4" fill="#0b1020" opacity=".55"/>';
       default:
         return '';
     }
@@ -210,33 +245,53 @@
 
   function face(c, v) {
     var eye = 'url(#eye' + v.uid + ')';
-    var lash = '#2a2230';
-    var tilt = c.mouth === 'smirk' ? -3 : 0;
-    function anEye(cx) {
-      return '<g transform="translate(' + cx + ' 118)">' +
-        '<ellipse cx="0" cy="2" rx="13.5" ry="15" fill="#fff"/>' +
-        '<ellipse cx="0" cy="3" rx="12.5" ry="14" fill="' + eye + '"/>' +
-        '<ellipse cx="0" cy="3" rx="7" ry="9" fill="#1b1630"/>' +
-        '<circle cx="-3.5" cy="-2" r="4.2" fill="#fff" opacity=".95"/>' +
-        '<circle cx="4" cy="8" r="2.2" fill="#fff" opacity=".65"/>' +
-        '<path d="M-14 -6 q6 -12 14 -12 q9 0 14 10" fill="none" stroke="' + lash + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<path d="M-12 12 q6 6 12 6" fill="none" stroke="' + lash + '" stroke-width="1.4" opacity=".5"/>' +
+    var lash = '#241d2b';
+    var male = c.gender === 'm';
+    var es = c.eyeStyle || (male ? 'sharp' : 'round');
+    var rx = male ? 12.6 : 14.4;
+    var ry = male ? 9.6 : (es === 'sharp' ? 15.2 : 16);
+    var outer = es === 'sharp' ? 2.6 : es === 'cat' ? 3.6 : es === 'droop' ? -2.4 : 0.4;
+    function anEye(cx, dir) {
+      var rot = (male ? 1.6 : outer) * dir;
+      return '<g transform="translate(' + cx + ' 118) rotate(' + rot + ')">' +
+        '<ellipse cx="0" cy="1.5" rx="' + (rx + 1.1) + '" ry="' + (ry + 1.2) + '" fill="#fff"/>' +
+        '<ellipse cx="0" cy="2.4" rx="' + rx + '" ry="' + ry + '" fill="' + eye + '"/>' +
+        '<ellipse cx="0" cy="2.4" rx="' + (male ? 5.4 : 7) + '" ry="' + (male ? 6.2 : 9.4) + '" fill="#171128"/>' +
+        '<circle cx="-' + (male ? 2.6 : 3.6) + '" cy="-2.2" r="' + (male ? 2.8 : 4.3) + '" fill="#fff" opacity=".96"/>' +
+        '<circle cx="3.6" cy="6.4" r="' + (male ? 1.5 : 2.1) + '" fill="#fff" opacity=".55"/>' +
+        '<path d="M-' + (rx + 1.4) + ' -1.5 q' + (rx * 0.55) + ' -' + (male ? 8.5 : 13) + ' ' + (rx + 1.6) + ' -3.5" fill="none" stroke="' + lash + '" stroke-width="' + (male ? 4.2 : 3.6) + '" stroke-linecap="round"/>' +
+        (male ? '' : '<path d="M-' + (rx - 0.5) + ' 12 q' + (rx * 0.6) + ' 5 ' + (rx - 2) + ' 3.6" fill="none" stroke="' + lash + '" stroke-width="1.6" opacity=".55"/>') +
         '</g>';
     }
+    var browY = male ? 95 : 97;
+    var browW = male ? 4.6 : 2.7;
+    var browTilt = male ? 5 : 3;
     var mouth = '<path d="M92 148 q8 8 16 0" fill="none" stroke="#b4525c" stroke-width="2.6" stroke-linecap="round"/>';
-    if (c.mouth === 'flat') mouth = '<path d="M93 149 q7 2 14 0" fill="none" stroke="#b4525c" stroke-width="2.4" stroke-linecap="round"/>';
+    if (c.mouth === 'flat') mouth = '<path d="M92 149 q8 3 16 -1" fill="none" stroke="#b4525c" stroke-width="2.4" stroke-linecap="round"/>';
     if (c.mouth === 'smirk') mouth = '<path d="M91 147 q9 7 18 -2" fill="none" stroke="#b4525c" stroke-width="2.6" stroke-linecap="round"/>';
-    return anEye(76) + anEye(124) +
-      '<path d="M62 98 q12 -7 24 -2" fill="none" stroke="' + c.hair2 + '" stroke-width="3" stroke-linecap="round"/>' +
-      '<path d="M114 96 q12 -5 24 2" fill="none" stroke="' + c.hair2 + '" stroke-width="3" stroke-linecap="round"/>' +
-      '<ellipse cx="66" cy="140" rx="10" ry="5" fill="#ff8fa8" opacity=".35"/>' +
-      '<ellipse cx="134" cy="140" rx="10" ry="5" fill="#ff8fa8" opacity=".35"/>' +
+    return anEye(76, 1) + anEye(124, -1) +
+      '<path d="M58 ' + browY + ' q14 -' + browTilt + ' 27 1" fill="none" stroke="' + c.hair2 + '" stroke-width="' + browW + '" stroke-linecap="round"/>' +
+      '<path d="M115 ' + (browY + 1) + ' q13 -' + (browTilt + 2) + ' 27 -1" fill="none" stroke="' + c.hair2 + '" stroke-width="' + browW + '" stroke-linecap="round"/>' +
+      (male ? '' :
+        '<ellipse cx="66" cy="140" rx="10" ry="5" fill="#ff8fa8" opacity=".38"/>' +
+        '<ellipse cx="134" cy="140" rx="10" ry="5" fill="#ff8fa8" opacity=".38"/>') +
       mouth +
-      '<path d="M100 128 q-3 5 1 6" fill="none" stroke="' + c.skin2 + '" stroke-width="2" stroke-linecap="round"/>';
+      '<path d="M100 128 q-3 5 1 6" fill="none" stroke="' + c.skin2 + '" stroke-width="2" stroke-linecap="round"/>' +
+      (male ? '<path d="M84 154 q16 6 32 0" fill="none" stroke="' + c.skin2 + '" stroke-width="1.6" opacity=".35"/>' : '');
   }
 
   function outfit(c, variant, v) {
+    var male = c.gender === 'm';
     if (variant === 'hanbok') {
+      if (male) {
+        return '<path d="M36 240 q4 -34 32 -44 l32 -10 l32 10 q28 10 32 44 z" fill="#232b44"/>' +
+          '<path d="M78 240 l22 -34 l22 34 z" fill="#2f3a5c"/>' +
+          '<path d="M46 196 q8 -24 30 -30 l24 -6 l24 6 q22 6 30 30 l-8 10 q-22 -10 -46 -10 q-24 0 -46 10 z" fill="' + c.c1 + '"/>' +
+          '<path d="M78 170 l22 16 l22 -16 l6 8 l-28 22 l-28 -22 z" fill="#fff" opacity=".95"/>' +
+          '<path d="M100 190 q-16 4 -22 18 q12 -8 22 -8 q10 0 22 8 q-6 -14 -22 -18 z" fill="' + c.c2 + '"/>' +
+          '<path d="M100 196 q4 16 0 30 q-2 7 -6 9 q4 -14 2 -26 q-1 -8 4 -13 z" fill="' + c.c2 + '"/>' +
+          '<circle cx="100" cy="199" r="4.4" fill="#ffe9a8" stroke="#fff" stroke-width="1.3"/>';
+      }
       return '<path d="M28 240 q6 -30 30 -42 l42 -14 l42 14 q24 12 30 42 z" fill="url(#han' + v.uid + ')"/>' +
         '<path d="M40 240 q2 -26 20 -36 l8 14 q-8 12 -8 22 z" fill="#fff" opacity=".16"/>' +
         '<path d="M160 240 q-2 -26 -20 -36 l-8 14 q8 12 8 22 z" fill="#fff" opacity=".16"/>' +
@@ -255,6 +310,17 @@
         '<path d="M100 190 l-6 10 l-10 2 l8 8 l-2 10 l10 -6 l10 6 l-2 -10 l8 -8 l-10 -2 z" fill="' + c.c1 + '" stroke="#fff" stroke-width="1.2"/>' +
         '<path d="M40 208 q60 -22 120 0" fill="none" stroke="#fff" stroke-width="2" opacity=".5"/>';
     }
+    if (male) {
+      return '<path d="M30 240 q4 -38 38 -50 l32 -10 l32 10 q34 12 38 50 z" fill="url(#uni' + v.uid + ')"/>' +
+        '<path d="M38 240 q0 -28 18 -42 l8 8 q-8 16 -8 34 z" fill="' + c.jacket2 + '" opacity=".85"/>' +
+        '<path d="M162 240 q0 -28 -18 -42 l-8 8 q8 16 8 34 z" fill="' + c.jacket2 + '" opacity=".85"/>' +
+        '<path d="M74 182 l26 26 l26 -26 l10 7 l-36 38 l-36 -38 z" fill="#f4f6ff"/>' +
+        '<path d="M74 182 l26 26 l-10 12 l-24 -32 z" fill="' + c.jacket2 + '"/>' +
+        '<path d="M126 182 l-26 26 l10 12 l24 -32 z" fill="' + c.jacket2 + '"/>' +
+        '<path d="M100 196 l8 10 l-7 5 l7 6 l-8 7 l-9 -7 l7 -6 l-7 -5 z" fill="' + c.ribbon + '"/>' +
+        '<circle cx="52" cy="222" r="2.2" fill="#fff" opacity=".45"/>' +
+        '<circle cx="148" cy="222" r="2.2" fill="#fff" opacity=".45"/>';
+    }
     return '<path d="M32 240 q4 -38 36 -50 l32 -10 l32 10 q32 12 36 50 z" fill="url(#uni' + v.uid + ')"/>' +
       '<path d="M40 240 q0 -26 16 -40 l8 8 q-8 16 -8 32 z" fill="' + c.jacket2 + '" opacity=".85"/>' +
       '<path d="M160 240 q0 -26 -16 -40 l-8 8 q8 16 8 32 z" fill="' + c.jacket2 + '" opacity=".85"/>' +
@@ -267,18 +333,57 @@
       '<path d="M131 224 h14" stroke="#fff" stroke-width="2" opacity=".22"/>';
   }
 
+  function aura(c, v) {
+    var o = .55;
+    var col = c.c1;
+    switch (c.effect) {
+      case 'petal':
+        return '<g opacity="' + o + '"><circle cx="100" cy="140" r="86" fill="none" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="3 9"/>' +
+          '<circle cx="100" cy="140" r="70" fill="none" stroke="' + c.c2 + '" stroke-width="1" opacity=".6"/></g>';
+      case 'bolt':
+        return '<g opacity="' + o + '" stroke="' + col + '" fill="none" stroke-width="2">' +
+          '<path d="M26 60 l18 20 l-10 4 l20 24"/><path d="M176 70 l-16 22 l10 2 l-18 22"/></g>';
+      case 'pixel':
+        return '<g opacity="' + o + '" fill="' + col + '">' +
+          '<rect x="24" y="58" width="8" height="8"/><rect x="168" y="92" width="6" height="6"/>' +
+          '<rect x="38" y="170" width="5" height="5"/><rect x="156" y="182" width="8" height="8"/></g>';
+      case 'shard':
+        return '<g opacity="' + o + '" fill="' + col + '">' +
+          '<path d="M30 70 l10 14 l-10 14 l-10 -14 z"/><path d="M172 96 l9 12 l-9 12 l-9 -12 z" opacity=".7"/></g>';
+      case 'orbit':
+        return '<g opacity="' + o + '" fill="none" stroke="' + col + '" stroke-width="1.6">' +
+          '<ellipse cx="100" cy="130" rx="88" ry="26"/><ellipse cx="100" cy="130" rx="74" ry="18" stroke="' + c.c2 + '" opacity=".7"/></g>';
+      case 'stardust':
+        return '<g opacity="' + o + '" fill="' + col + '">' +
+          '<path d="M40 60 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/>' +
+          '<path d="M164 76 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2 z" opacity=".8"/></g>';
+      case 'void':
+        return '<g opacity="' + o + '"><circle cx="100" cy="128" r="88" fill="none" stroke="' + col + '" stroke-width="2" opacity=".6"/>' +
+          '<circle cx="100" cy="128" r="94" fill="none" stroke="' + c.c2 + '" stroke-width="1" opacity=".4"/></g>';
+      case 'prism':
+        return '<g opacity="' + o + '" stroke="' + col + '" stroke-width="1.4">' +
+          '<path d="M100 40 l52 108 l-104 0 z" fill="none" opacity=".5"/>' +
+          '<path d="M100 40 l0 108" opacity=".4"/></g>';
+      case 'neon':
+        return '<g opacity="' + o + '" stroke="' + col + '" stroke-width="2">' +
+          '<path d="M18 100 h24"/><path d="M158 120 h24"/><path d="M30 180 h16"/></g>';
+      case 'crown':
+        return '<g opacity="' + o + '" fill="' + col + '">' +
+          '<path d="M100 34 l5 12 l13 1 l-10 9 l3 13 l-11 -7 l-11 7 l3 -13 l-10 -9 l13 -1 z" opacity=".8"/></g>';
+      default:
+        return '';
+    }
+  }
+
   function svgChar(id, opts) {
     var c = CHAR_BY_ID[id];
     if (!c) return '';
     opts = opts || {};
     var variant = opts.variant || 'uniform';
-    if (variant === 'hanbok' && !opts.force) { /* allowed */ }
-    /* every insert gets its own gradient ids: re-using a cached string would
-       duplicate ids in the document and, once one copy was removed, the
-       surviving SVG would lose its fills (they resolve to the first def). */
     var uid = 'c' + (++svgSeq) + '_' + id;
     var v = { uid: uid };
     var glow = variant === 'hidden' ? '#fff6c9' : c.c1;
+    var tilt = c.tilt || 0;
     var svg = '<svg viewBox="0 0 200 248" xmlns="http://www.w3.org/2000/svg" class="v7-svg ' + (opts.cls || '') + '" role="img" aria-label="' + esc(c.name) + '">' +
       '<defs>' +
       '<linearGradient id="hair' + uid + '" x1="0" y1="0" x2="0.4" y2="1">' +
@@ -299,6 +404,9 @@
       '<stop offset="0" stop-color="' + glow + '" stop-opacity="0.55"/><stop offset="1" stop-color="' + glow + '" stop-opacity="0"/></radialGradient>' +
       '</defs>' +
       '<ellipse cx="100" cy="140" rx="92" ry="104" fill="url(#aura' + uid + ')" opacity="' + (variant === 'hidden' ? '.85' : '.5') + '"/>' +
+      aura(c, v) +
+      '<g transform="rotate(' + tilt + ' 100 160)">' +
+      '<g class="v7-body">' +
       hairBack(c, v) +
       '<path d="M90 150 h20 v34 h-20 z" fill="' + c.skin2 + '"/>' +
       '<path d="M88 152 q12 10 24 0 v-6 h-24 z" fill="' + c.skin2 + '" opacity=".7"/>' +
@@ -307,10 +415,16 @@
       '<ellipse cx="145" cy="120" rx="6" ry="9" fill="' + c.skin + '"/>' +
       face(c, v) +
       hairFront(c, v) +
+      '<path d="M57 96 q-7 ' + (c.gender === 'm' ? 26 : 52) + ' 3 ' + (c.gender === 'm' ? 34 : 66) + ' q7 -8 5 -' + (c.gender === 'm' ? 26 : 46) + ' z" fill="url(#hair' + v.uid + ')"/>' +
+      '<path d="M143 96 q7 ' + (c.gender === 'm' ? 26 : 52) + ' -3 ' + (c.gender === 'm' ? 34 : 66) + ' q-7 -8 -5 -' + (c.gender === 'm' ? 26 : 46) + ' z" fill="url(#hair' + v.uid + ')"/>' +
+      '<path d="M70 74 q30 -16 60 -4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".13"/>' +
       accessory(c, v) +
       outfit(c, variant, v) +
+      '</g>' +
+      '<g class="v7-arm v7-arm-l"><path d="M52 188 q-14 22 -9 44 q5 5 11 1 q-1 -20 8 -36 z" fill="' + (variant === 'hanbok' ? c.c1 : c.jacket2) + '" stroke="rgba(255,255,255,.18)" stroke-width="1"/><circle cx="50" cy="236" r="5.4" fill="' + c.skin + '"/></g>' +
+      '<g class="v7-arm v7-arm-r"><path d="M148 188 q14 22 9 44 q-5 5 -11 1 q1 -20 -8 -36 z" fill="' + (variant === 'hanbok' ? c.c2 : c.jacket2) + '" stroke="rgba(255,255,255,.18)" stroke-width="1"/><circle cx="150" cy="236" r="5.4" fill="' + c.skin + '"/></g>' +
       (variant === 'hidden' ? '<g opacity=".9"><path d="M100 42 l4 9 l10 1 l-7 7 l2 10 l-9 -5 l-9 5 l2 -10 l-7 -7 l10 -1 z" fill="#fff" stroke="#ffe066" stroke-width="1"/></g>' : '') +
-      '</svg>';
+      '</g></svg>';
     return svg;
   }
 
@@ -372,6 +486,7 @@
   function defaults() {
     return {
       starter: [], startersDone: false, chars: {}, charEq: '',
+      levels: {}, tokens: 0, awaken: {}, tokenWeek: '', tokenBought: 0,
       charSkin: {}, variant: 'uniform', hidden: false,
       bossShape: {}, bossShapeEq: '',
       titles: {}, admin: false, eventsSeen: {}, claimedEvents: {},
@@ -387,9 +502,10 @@
     Object.keys(d).forEach(function (k) {
       if (v[k] === undefined) v[k] = (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) ? JSON.parse(JSON.stringify(d[k])) : d[k];
     });
-    ['chars', 'charSkin', 'bossShape', 'titles', 'claimedEvents'].forEach(function (k) {
+    ['chars', 'charSkin', 'bossShape', 'titles', 'claimedEvents', 'levels', 'awaken'].forEach(function (k) {
       if (!v[k] || typeof v[k] !== 'object') v[k] = {};
     });
+    if (typeof v.tokens !== 'number') v.tokens = 0;
     if (!Array.isArray(v.starter)) v.starter = [];
     if (v.admin && (p.gems || 0) < 999999999) p.gems = 999999999;
     return v;
@@ -439,7 +555,8 @@
     /* character gallery */
     html += '<div id="modalChars" class="modal v7modal"><div class="sheet wide">' +
       '<h3>🧑‍🎤 캐릭터 <span class="v7count" id="charCount">0/10</span></h3>' +
-      '<p class="sub">보유 캐릭터를 장착하면 플레이 중 <b>전용 타격 이펙트</b>가 터져요. 스킨은 교복 · 한복 · 히든.</p>' +
+      '<p class="sub">보유 캐릭터를 장착하면 플레이 중 <b>전용 타격 이펙트</b>와 <b>고유 능력</b>이 켜져요. 카드를 눌러 강화·각성하세요.</p>' +
+      '<div class="v7tokline"><span id="charTokens">🔮 각성 토큰 0개</span><span>강화 100/200/500💎</span></div>' +
       '<div class="v7variants" id="charVariants"></div>' +
       '<div class="v7chgrid" id="charGrid"></div>' +
       '<button class="btn close" id="btnCharsClose">닫기</button>' +
@@ -454,6 +571,11 @@
       '<button id="btnPickGo" class="btn primary">이 캐릭터로 시작</button></div>' +
       '</div></div>';
 
+    /* character detail (levels · abilities · awakening) */
+    html += '<div id="modalCharDetail" class="modal v7modal"><div class="sheet">' +
+      '<div id="charDetailBody"></div>' +
+      '</div></div>';
+
     /* titles */
     html += '<div id="modalTitles" class="modal v7modal"><div class="sheet wide">' +
       '<h3>🏷 칭호 <span class="v7count" id="titleCount">0</span></h3>' +
@@ -463,6 +585,19 @@
       '<div class="v7titlelist" id="titleList"></div>' +
       '<button class="btn close" id="btnTitlesClose">닫기</button>' +
       '</div></div>';
+
+    /* chat */
+    html += '<button id="v7ChatFab" class="v7-chatfab" type="button" aria-label="채팅">💬<i id="v7ChatDot"></i></button>' +
+      '<div id="v7ChatDrawer" class="v7-chatdrawer">' +
+      '<div class="v7-chat-head"><b>💬 채팅</b><span id="v7ChatRoom">전체 로비</span>' +
+      '<button id="v7ChatClose" class="v7-chat-x" type="button" aria-label="닫기">✕</button></div>' +
+      '<div class="v7tabs" id="v7ChatTabs"><button data-ctab="all" class="on">전체</button>' +
+      '<button data-ctab="room" id="v7ChatTabRoom">방 채팅</button></div>' +
+      '<p class="v7-chat-note" id="v7ChatNote" style="display:none">오프라인 · AI 라이벌이 답해요. 실시간 채팅은 Pickle 미니앱에서.</p>' +
+      '<div class="v7-chat-list" id="v7ChatList"></div>' +
+      '<div class="v7-chat-input"><input id="v7ChatInput" type="text" maxlength="200" autocomplete="off" placeholder="메시지를 입력하세요">' +
+      '<button id="v7ChatSend" type="button">보내기</button></div>' +
+      '</div>';
 
     /* events */
     html += '<div id="modalEvents" class="modal v7modal"><div class="sheet">' +
@@ -479,6 +614,13 @@
     $('#btnPickGo').addEventListener('click', confirmPick);
     $('#btnTitlesClose').addEventListener('click', function () { closeModal('modalTitles'); });
     $('#btnEventsClose').addEventListener('click', function () { closeModal('modalEvents'); });
+    $('#v7ChatFab').addEventListener('click', function () { chat.open ? closeChat() : openChat(); });
+    $('#v7ChatClose').addEventListener('click', closeChat);
+    $('#v7ChatSend').addEventListener('click', sendChat);
+    $('#v7ChatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendChat(); });
+    $$('#v7ChatTabs button').forEach(function (b) {
+      b.addEventListener('click', function () { setChatTab(b.dataset.ctab); });
+    });
     $$('#titleTabs button').forEach(function (b) {
       b.addEventListener('click', function () {
         $$('#titleTabs button').forEach(function (x) { x.classList.remove('on'); });
@@ -503,6 +645,7 @@
       '<button class="tile" id="btnV7Chars"><em>🧑‍🎤</em><span>캐릭터</span><i id="v7CharTag">10명</i></button>' +
       '<button class="tile" id="btnV7Titles"><em>🏷</em><span>칭호</span><i id="v7TitleTag">0</i></button>' +
       '<button class="tile" id="btnV7Events"><em>🎉</em><span>이벤트</span><i id="v7EventTag">보상</i></button>' +
+      '<button class="tile" id="btnV7Chat"><em>💬</em><span>채팅</span><i>플레이어</i></button>' +
       '<button class="tile" id="btnV7Final"><em>👑</em><span>FINAL STAGE</span><i>10 보스 총공격</i></button>';
     var anchor = home.querySelector('#btnRedeemOpen');
     var foot = home.querySelector('.homefoot');
@@ -515,6 +658,13 @@
     $('#btnV7Chars').addEventListener('click', openChars);
     $('#btnV7Titles').addEventListener('click', function () { openModal('modalTitles'); renderTitles('stage'); });
     $('#btnV7Events').addEventListener('click', openEvents);
+    $('#btnV7Chat').addEventListener('click', openChat);
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t && (t.id === 'btnShop' || (t.closest && t.closest('#btnShop')))) {
+        setTimeout(ensureShopCard, 350);
+      }
+    }, true);
     $('#btnV7Final').addEventListener('click', function () {
       var p = prog();
       if (p && window.__rhythm && window.__rhythm.startBoss) {
@@ -597,7 +747,7 @@
   }
   function renderChars() {
     var real = p7();
-    var v = real || { chars: {}, charSkin: {}, variant: 'uniform', hidden: false, starter: [], startersDone: false };
+    var v = real || { chars: {}, charSkin: {}, variant: 'uniform', hidden: false, starter: [], startersDone: false, levels: {} };
     var grid = $('#charGrid');
     if (!grid) return;
     var cc = $('#charCount');
@@ -619,19 +769,23 @@
         });
       });
     }
+    var tokLine = $('#charTokens');
+    if (tokLine) tokLine.textContent = '🔮 각성 토큰 ' + fmt((v.tokens) || 0) + '개';
     grid.innerHTML = '';
     CHARACTERS.forEach(function (c) {
       var owned = !!v.chars[c.id];
+      var lv = levelOf(c.id), aw = isAwake(c.id);
       var card = document.createElement('button');
       card.type = 'button';
-      card.className = 'v7chcard' + (owned ? '' : ' locked') + (eq && eq.id === c.id ? ' on' : '');
+      card.className = 'v7chcard' + (owned ? '' : ' locked') + (eq && eq.id === c.id ? ' on' : '') + (aw ? ' awakened' : '');
       card.style.setProperty('--k1', c.c1);
       card.style.setProperty('--k2', c.c2);
       card.innerHTML = (owned ? portrait(c.id, { w: 96, variant: eq && eq.id === c.id ? variantOf() : 'uniform' })
         : '<span class="v7-lockportrait">🔒</span>') +
         '<b>' + (owned ? c.name : '???') + ' <small>' + c.en + '</small></b>' +
         '<i>' + c.alias + '</i>' +
-        '<em>' + (owned ? c.quote : 'STAGE ' + c.stage + ' 클리어로 해금') + '</em>' +
+        '<em>' + (owned ? (ABILITY_DEFS[c.ability] ? ABILITY_DEFS[c.ability].icon + ' ' + ABILITY_DEFS[c.ability].name : '') : 'STAGE ' + c.stage + ' 클리어로 해금') + '</em>' +
+        (owned ? '<span class="v7lv">Lv.' + lv + (aw ? ' ✦' : '') + '</span>' : '') +
         '<span class="v7tick">' + (eq && eq.id === c.id ? '장착' : '') + '</span>';
       card.addEventListener('click', function () {
         if (!owned) {
@@ -639,10 +793,7 @@
           else toast('STAGE ' + c.stage + ' 클리어 보상으로 열려요');
           return;
         }
-        if (!p7()) { toast('로그인하면 캐릭터를 사용할 수 있어요'); return; }
-        equipChar(c.id);
-        renderChars();
-        toast(c.name + ' 장착! 타격 이펙트가 바뀌어요');
+        openCharDetail(c.id);
       });
       grid.appendChild(card);
     });
@@ -1035,6 +1186,473 @@
   }
 
   /* ======================================================================
+     5b. CHARACTER LEVELS · ABILITIES · AWAKENING
+     ====================================================================== */
+  function levelOf(id) {
+    var v = p7();
+    return (v && v.levels && v.levels[id]) ? Math.max(1, Math.min(MAX_LEVEL, v.levels[id] | 0)) : 1;
+  }
+  function isAwake(id) { var v = p7(); return !!(v && v.awaken && v.awaken[id]); }
+  function abilityFor(id) { var c = CHAR_BY_ID[id]; return c ? ABILITY_DEFS[c.ability] : null; }
+  function abilityValue(id, level, awake) {
+    var ab = abilityFor(id);
+    if (!ab) return 0;
+    return ab.val(level == null ? levelOf(id) : level, awake == null ? isAwake(id) : awake);
+  }
+  function fmtStat(ab, val) {
+    return (ab.digits === 1 ? (Math.round(val * 10) / 10).toFixed(1) : Math.round(val)) + ' ' + ab.unit;
+  }
+  function fmtUnit(ab, val) {
+    return ab.unit === '%' ? Math.round(val) + '%' : ab.unit === 'ms' ? (Math.round(val * 10) / 10) + 'ms'
+      : ab.unit === '💎' || ab.unit === '개' ? Math.round(val) + ab.unit : Math.round(val) + ' ' + ab.unit;
+  }
+
+  /* the equipped character's live gameplay modifiers */
+  function mods() {
+    var c = equippedChar();
+    var out = { id: '', name: '', level: 1, awake: false, ability: null,
+      perfectMul: 1, greatMul: 1, scoreMul: 1, bossMul: 1, holdMul: 1,
+      dmgTakenMul: 1, shield: 0, gemBonus: 0, tokenBonus: 10, allMul: 1 };
+    if (!c) return out;
+    var v = p7();
+    if (!v || !v.chars[c.id]) return out;
+    var lv = levelOf(c.id), aw = isAwake(c.id);
+    out.id = c.id; out.name = c.name; out.level = lv; out.awake = aw;
+    out.ability = ABILITY_DEFS[c.ability];
+    var a = c.ability;
+    if (a === 'perfect') out.perfectMul = abilityValue(c.id, lv, aw) / 95;
+    else if (a === 'great') out.greatMul = abilityValue(c.id, lv, aw) / 155;
+    else if (a === 'score') out.scoreMul = abilityValue(c.id, lv, aw) / 100;
+    else if (a === 'all') out.allMul = abilityValue(c.id, lv, aw) / 100;
+    else if (a === 'boss') out.bossMul = abilityValue(c.id, lv, aw) / 100;
+    else if (a === 'hold') out.holdMul = abilityValue(c.id, lv, aw) / 100;
+    else if (a === 'guard') out.dmgTakenMul = abilityValue(c.id, lv, aw) / 100;
+    else if (a === 'shield') out.shield = abilityValue(c.id, lv, aw);
+    else if (a === 'gem') out.gemBonus = abilityValue(c.id, lv, aw);
+    else if (a === 'token') out.tokenBonus = abilityValue(c.id, lv, aw);
+    return out;
+  }
+  function scoreMul() { var m = mods(); return m.scoreMul * m.allMul; }
+  function bossMul() { return mods().bossMul; }
+  function holdMul() { return mods().holdMul * mods().allMul; }
+  function dmgTakenMul() { return mods().dmgTakenMul; }
+  var shieldLeft = 0;
+  function resetShield() { shieldLeft = mods().shield; }
+  function consumeShield() {
+    if (shieldLeft > 0) { shieldLeft--; updateAbilityBadge(); return true; }
+    return false;
+  }
+
+  function applyJudgeWindows() {
+    var E = api();
+    if (!E || !E.judge) return;
+    var m = mods();
+    E.judge.perfect = 0.095 * m.perfectMul;
+    E.judge.great = 0.155 * m.greatMul;
+    E.judge.good = 0.215 * Math.min(2.2, Math.max(m.greatMul, m.perfectMul));
+    E.judge.miss = 0.245 * Math.min(2.2, Math.max(m.greatMul, m.perfectMul));
+    var hint = document.getElementById('hudJudgeHint');
+    if (hint) {
+      hint.textContent = 'PERFECT ±' + Math.round(E.judge.perfect * 1000) + 'ms · GREAT ±' +
+        Math.round(E.judge.great * 1000) + 'ms';
+    }
+  }
+
+  function updateAbilityBadge() {
+    var el = document.getElementById('v7abilityBadge');
+    if (!el) return;
+    var m = mods();
+    if (!m.ability) { el.style.display = 'none'; return; }
+    var val = abilityValue(m.id, m.level, m.awake);
+    el.style.display = '';
+    el.className = 'v7-ab' + (m.awake ? ' awake' : '');
+    el.innerHTML = '<b>' + m.ability.icon + ' ' + m.ability.name + '</b>' +
+      '<span>Lv.' + m.level + (m.awake ? ' ✦각성' : '') + '</span>' +
+      '<i>' + m.ability.stat + ' ' + fmtUnit(m.ability, val) + '</i>' +
+      (m.shield ? '<em>실드 ' + shieldLeft + '/' + m.shield + '</em>' : '') +
+      (m.gemBonus ? '<em>보석 +' + m.gemBonus + '</em>' : '');
+  }
+
+  function upgradeChar(id) {
+    var v = p7(), p = prog();
+    if (!v || !p || !v.chars[id]) return;
+    var lv = levelOf(id);
+    if (lv >= MAX_LEVEL) { toast('이미 Lv.10 · 각성할 수 있어요'); return; }
+    var cost = upgradeCost(lv);
+    if ((p.gems || 0) < cost) { toast('보석이 부족해요 · 필요 ' + fmt(cost) + '💎'); return; }
+    p.gems -= cost;
+    v.levels = v.levels || {};
+    v.levels[id] = lv + 1;
+    save();
+    try { if (window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
+    var c = CHAR_BY_ID[id], ab = ABILITY_DEFS[c.ability];
+    toast(c.name + ' Lv.' + (lv + 1) + ' 달성! ' + ab.stat + ' ' +
+      fmtUnit(ab, ab.val(lv, isAwake(id))) + ' → ' + fmtUnit(ab, ab.val(lv + 1, isAwake(id))), 4200);
+    renderCharDetail(id);
+    renderChars();
+    updateAbilityBadge();
+  }
+
+  function awakenChar(id) {
+    var v = p7();
+    if (!v || !v.chars[id]) return;
+    if (levelOf(id) < MAX_LEVEL) { toast('Lv.10을 먼저 달성해 주세요'); return; }
+    if (isAwake(id)) { toast('이미 각성한 캐릭터예요'); return; }
+    if ((v.tokens || 0) < AWAKEN_COST) { toast('각성 토큰이 부족해요 · 필요 ' + AWAKEN_COST + '개 (보유 ' + (v.tokens || 0) + ')'); return; }
+    v.tokens -= AWAKEN_COST;
+    v.awaken = v.awaken || {};
+    v.awaken[id] = true;
+    save();
+    var c = CHAR_BY_ID[id];
+    toast('✦ ' + c.name + ' 각성! 능력이 한 단계 더 강해졌어요', 4600);
+    renderCharDetail(id);
+    renderChars();
+    updateAbilityBadge();
+  }
+
+  /* ------------------------- character detail --------------------------- */
+  var detailId = '';
+  function openCharDetail(id) {
+    detailId = id;
+    renderCharDetail(id);
+    openModal('modalCharDetail');
+  }
+  function renderCharDetail(id) {
+    var body = $('#charDetailBody');
+    if (!body) return;
+    var c = CHAR_BY_ID[id];
+    var v = p7();
+    var owned = !!(v && v.chars[id]);
+    var lv = levelOf(id), aw = isAwake(id);
+    var ab = ABILITY_DEFS[c.ability];
+    var cur = ab.val(lv, aw);
+    var nxt = lv < MAX_LEVEL ? ab.val(lv + 1, aw) : cur;
+    var diff = nxt - cur;
+    var isEq = equippedChar() && equippedChar().id === id;
+    var nextCost = lv < MAX_LEVEL ? upgradeCost(lv) : 0;
+    var seg = '';
+    for (var i = 1; i <= MAX_LEVEL; i++) seg += '<i class="' + (i <= lv ? 'on' : '') + '"></i>';
+    var html = '<div class="v7d-top">' +
+      portrait(id, { w: 128, variant: variantOf() }) +
+      '<div class="v7d-id"><b>' + c.name + '</b><small>' + c.en + ' · ' + (c.gender === 'm' ? '남' : '여') + '</small>' +
+      '<i>' + c.alias + '</i><em>' + esc(c.quote) + '</em></div></div>';
+    if (!owned) {
+      html += '<p class="sub" style="margin-top:12px">STAGE ' + c.stage + '를 클리어하면 해금됩니다.</p>' +
+        '<button class="btn close" id="btnCharDetailClose2">닫기</button>';
+      body.innerHTML = html;
+      var cl = $('#btnCharDetailClose2');
+      if (cl) cl.addEventListener('click', function () { closeModal('modalCharDetail'); });
+      return;
+    }
+    html += '<div class="v7d-ability' + (aw ? ' awake' : '') + '">' +
+      '<div class="v7d-ab-head"><b>' + ab.icon + ' ' + ab.name + '</b>' +
+      '<span class="v7d-lv">Lv.' + lv + (aw ? ' ✦각성' : '') + '</span></div>' +
+      '<p>' + ab.desc + (aw ? ' · <b style="color:#ffe066">각성 보너스 적용 중</b>' : '') + '</p>' +
+      '<div class="v7d-stat"><span>' + ab.stat + '</span>' +
+      '<b>' + fmtUnit(ab, cur) + '</b>' +
+      (lv < MAX_LEVEL ? '<i>→</i><b class="up">' + fmtUnit(ab, nxt) + '</b>' +
+        '<em>(' + (diff >= 0 ? '+' : '') + (ab.unit === '%' ? Math.round(diff) : Math.round(diff * 10) / 10) +
+        (ab.unit === '%' ? '%p' : ' ' + ab.unit) + ')</em>' : '<em>최대</em>') +
+      '</div>' +
+      '<div class="v7d-bar">' + seg + '</div>' +
+      '<div class="v7d-next">' + (lv < MAX_LEVEL
+        ? '다음 강화 <b>' + fmt(nextCost) + '💎</b> · Lv.' + lv + ' → Lv.' + (lv + 1)
+        : '최대 레벨 · 각성 가능') + '</div>' +
+      (lv < MAX_LEVEL
+        ? '<button id="btnCharUpgrade" class="btn primary v7d-btn">강화하기 · ' + fmt(nextCost) + '💎</button>'
+        : '') +
+      '</div>';
+    /* awakening */
+    var tokens = (p7() && p7().tokens) || 0;
+    html += '<div class="v7d-awakebox' + (aw ? ' on' : '') + '">' +
+      '<div class="v7d-ab-head"><b>✦ 각성</b><span>토큰 ' + AWAKEN_COST + '개</span></div>';
+    if (aw) html += '<p>각성 완료! 전용 오라와 함께 능력이 최종 강화되었습니다.</p>';
+    else if (lv < MAX_LEVEL) html += '<p>Lv.10을 달성하면 각성할 수 있어요. (현재 Lv.' + lv + ')</p>';
+    else html += '<p>각성하면 능력이 한 번 더 강해지고 전용 오라가 켜집니다.</p>' +
+      '<div class="v7d-tokens">보유 토큰 <b>' + fmt(tokens) + '</b> / ' + AWAKEN_COST + '개</div>' +
+      '<button id="btnCharAwaken" class="btn v7d-btn ' + (tokens >= AWAKEN_COST ? 'primary' : '') + '" ' +
+      (tokens >= AWAKEN_COST ? '' : 'disabled') + '>각성하기 · 토큰 ' + AWAKEN_COST + '개</button>';
+    html += '</div>';
+    /* skins */
+    html += '<div class="v7variants">' +
+      '<button data-dv="uniform" class="' + (variantOf() === 'uniform' ? 'on' : '') + '">교복</button>' +
+      '<button data-dv="hanbok" class="' + (variantOf() === 'hanbok' ? 'on' : '') + ((p7().charSkin['hanbok_' + id]) ? '' : ' off') + '">한복</button>' +
+      '<button data-dv="hidden" class="' + (variantOf() === 'hidden' ? 'on' : '') + (p7().hidden ? '' : ' off') + '">히든</button>' +
+      '</div>';
+    html += '<button id="btnCharEquip" class="btn ' + (isEq ? '' : 'primary') + ' v7d-btn">' +
+      (isEq ? '장착 중' : '이 캐릭터 장착') + '</button>';
+    html += '<button class="btn close" id="btnCharDetailClose2">닫기</button>';
+    body.innerHTML = html;
+    var up = $('#btnCharUpgrade');
+    if (up) up.addEventListener('click', function () { upgradeChar(id); });
+    var awb = $('#btnCharAwaken');
+    if (awb) awb.addEventListener('click', function () { awakenChar(id); });
+    var eqb = $('#btnCharEquip');
+    if (eqb) eqb.addEventListener('click', function () {
+      equipChar(id);
+      renderCharDetail(id);
+      renderChars();
+      toast(c.name + ' 장착! ' + ab.name + ' Lv.' + lv);
+    });
+    $$('#charDetailBody .v7variants button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var want = b.dataset.dv;
+        if (want === 'hanbok' && !p7().charSkin['hanbok_' + id]) { toast('한복 스킨은 뽑기에서 얻을 수 있어요'); return; }
+        if (want === 'hidden' && !p7().hidden) { toast('모든 칭호를 모으면 히든 스킨이 열려요'); return; }
+        p7().variant = want; save(); renderCharDetail(id); renderChars();
+      });
+    });
+    var cd = $('#btnCharDetailClose2');
+    if (cd) cd.addEventListener('click', function () { closeModal('modalCharDetail'); });
+  }
+
+  /* ----------------------------- token shop ----------------------------- */
+  function weekKey() {
+    var d = new Date();
+    var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    var day = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    var y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    var week = Math.ceil(((t - y0) / 86400000 + 1) / 7);
+    return t.getUTCFullYear() + '-W' + (week < 10 ? '0' : '') + week;
+  }
+  function tokenWeek() {
+    var v = p7();
+    if (!v) return { week: weekKey(), bought: 0 };
+    if (v.tokenWeek !== weekKey()) { v.tokenWeek = weekKey(); v.tokenBought = 0; }
+    return { week: v.tokenWeek, bought: v.tokenBought || 0 };
+  }
+  function renderTokenCard() {
+    var box = $('#v7TokenCard');
+    if (!box) return;
+    var v = p7();
+    var tw = tokenWeek();
+    var left = Math.max(0, TOKEN_WEEK_CAP - tw.bought);
+    box.innerHTML = '<h2>🔮 각성 토큰</h2>' +
+      '<p class="sub">Lv.10 캐릭터를 각성시키는 토큰. 100개 · <b>10💎</b> · 주 3회 제한.</p>' +
+      '<div class="v7tok-row"><span>이번 주 구매</span><b>' + tw.bought + ' / ' + TOKEN_WEEK_CAP + '</b></div>' +
+      '<div class="v7tok-row"><span>보유 토큰</span><b>' + fmt((v && v.tokens) || 0) + '개</b></div>' +
+      '<button id="btnBuyTokens" class="btn primary" ' + (left ? '' : 'disabled') + '>' +
+      (left ? '각성 토큰 100개 사기 · 10💎 (' + left + '회 남음)' : '이번 주 구매 완료 (3/3)') + '</button>' +
+      '<p class="tiny">매주 월요일 초기화 · 곡을 끝낼 때마다 각성 토큰 +10</p>';
+    var b = $('#btnBuyTokens');
+    if (b) b.addEventListener('click', buyTokens);
+  }
+  function ensureShopCard() {
+    var sheet = $('#modalShop .sheet');
+    if (!sheet) return;
+    if (!$('#v7TokenCard')) {
+      var card = document.createElement('div');
+      card.id = 'v7TokenCard';
+      card.className = 'v7tokcard';
+      var close = sheet.querySelector('.btn.close');
+      if (close) sheet.insertBefore(card, close); else sheet.appendChild(card);
+    }
+    renderTokenCard();
+    loadTokenInfo();
+  }
+  function loadTokenInfo() {
+    apiFetch('tokens/info').then(function (j) {
+      if (!j || !j.ok) return;
+      var v = p7();
+      if (!v) return;
+      if (j.week) v.tokenWeek = j.week;
+      if (typeof j.bought === 'number') v.tokenBought = j.bought;
+      if (typeof j.tokens === 'number') v.tokens = j.tokens;
+      save();
+      renderTokenCard();
+    }).catch(function () {});
+  }
+  function buyTokens() {
+    var v = p7(), p = prog();
+    if (!v || !p) return;
+    var btn = $('#btnBuyTokens');
+    if (btn) btn.disabled = true;
+    apiFetch('tokens/buy', {}).then(function (j) {
+      if (!j || !j.ok) {
+        if (j && j.error === 'limit') { toast('이번 주 구매 한도(3/3)를 모두 썼어요'); }
+        else if (j && j.error === 'gems') { toast('보석이 부족해요 · 10💎 필요'); }
+        else { localBuyTokens(); }
+        renderTokenCard();
+        return;
+      }
+      if (j.user && typeof j.user.gems === 'number') p.gems = j.user.gems;
+      /* merge, never replace: the server's copy does not carry the local
+         week counter and would wipe levels/characters with it */
+      if (j.progress && j.progress.v7) {
+        var srv = j.progress.v7;
+        Object.keys(srv).forEach(function (k) { v[k] = srv[k]; });
+      } else {
+        v.tokens = (v.tokens || 0) + TOKEN_PACK;
+      }
+      if (j.week) v.tokenWeek = j.week;
+      if (typeof j.bought === 'number') v.tokenBought = j.bought;
+      if (typeof j.tokens === 'number') v.tokens = j.tokens;
+      save();
+      try { if (window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
+      renderTokenCard();
+      toast('🔮 각성 토큰 +' + TOKEN_PACK + '개 · 보유 ' + fmt(v.tokens) + '개', 3600);
+    }).catch(function () { localBuyTokens(); renderTokenCard(); });
+  }
+  function localBuyTokens() {
+    var v = p7(), p = prog();
+    if (!v || !p) return false;
+    var tw = tokenWeek();
+    if (tw.bought >= TOKEN_WEEK_CAP) { toast('이번 주 구매 한도(3/3)를 모두 썼어요'); return false; }
+    if ((p.gems || 0) < TOKEN_PACK_GEMS) { toast('보석이 부족해요 · 10💎 필요'); return false; }
+    p.gems -= TOKEN_PACK_GEMS;
+    v.tokens = (v.tokens || 0) + TOKEN_PACK;
+    v.tokenBought = tw.bought + 1;
+    save();
+    try { if (window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
+    toast('🔮 각성 토큰 +' + TOKEN_PACK + '개 (오프라인) · 보유 ' + fmt(v.tokens) + '개', 3600);
+    return true;
+  }
+
+  /* ======================================================================
+     5c. PLAYER CHAT — text-message bubbles (lobby + room)
+     ====================================================================== */
+  var chat = { open: false, room: '', lastId: 0, timer: 0, busy: false, offline: false, seen: {} };
+
+  function chatRoomCode() {
+    var R = window.RhythmRoom;
+    return (R && R.code) ? String(R.code) : '';
+  }
+  function chatTime(ts) {
+    var d = new Date((ts || 0) * 1000);
+    if (!ts) return '';
+    return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+  }
+  function chatAvatar(id) {
+    var c = CHAR_BY_ID[id];
+    if (!c) return '<span class="v7ava v7ava-x">?</span>';
+    return '<span class="v7ava" style="--k1:' + c.c1 + ';--k2:' + c.c2 + '">' + portrait(id, { w: 26 }) + '</span>';
+  }
+  function chatBubble(m) {
+    var mine = !!m.mine;
+    return '<div class="v7msg' + (mine ? ' mine' : '') + '" data-id="' + m.id + '">' +
+      (mine ? '' : chatAvatar(m.char_id)) +
+      '<div class="v7msg-body">' +
+      (mine ? '' : '<b class="v7nick">' + esc(m.nickname) + '</b>') +
+      '<div class="v7bubble">' + esc(m.message) + '</div>' +
+      '<small class="v7time">' + chatTime(m.at) + '</small>' +
+      '</div></div>';
+  }
+  function chatScroll() {
+    var list = $('#v7ChatList');
+    if (list) list.scrollTop = list.scrollHeight;
+  }
+  function chatEmpty(text) {
+    var list = $('#v7ChatList');
+    if (list) list.innerHTML = '<div class="v7chat-empty">' + text + '</div>';
+  }
+  function openChat() {
+    var box = $('#v7ChatDrawer');
+    if (!box) return;
+    chat.open = true;
+    box.classList.add('show');
+    $('#v7ChatFab').classList.add('on');
+    setChatTab(chat.tab || 'all');
+    refreshChatRooms();
+  }
+  function closeChat() {
+    chat.open = false;
+    var box = $('#v7ChatDrawer');
+    if (box) box.classList.remove('show');
+    var fab = $('#v7ChatFab');
+    if (fab) fab.classList.remove('on');
+    if (chat.timer) { clearInterval(chat.timer); chat.timer = 0; }
+  }
+  function refreshChatRooms() {
+    var code = chatRoomCode();
+    var tab = $('#v7ChatTabRoom');
+    if (tab) {
+      tab.textContent = code ? '방 ' + code : '방 채팅';
+      tab.disabled = !code;
+      tab.classList.toggle('off', !code);
+    }
+  }
+  function setChatTab(tab) {
+    if (tab === 'room' && !chatRoomCode()) { toast('방에 들어가면 방 채팅을 쓸 수 있어요'); return; }
+    chat.tab = tab;
+    chat.room = tab === 'room' ? chatRoomCode() : '';
+    chat.lastId = 0;
+    chat.seen = {};
+    $$('#v7ChatTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.ctab === tab); });
+    var list = $('#v7ChatList');
+    if (list) list.innerHTML = '';
+    var title = $('#v7ChatRoom');
+    if (title) title.textContent = chat.room ? '방 ' + chat.room : '전체 로비';
+    loadChat();
+    if (chat.timer) clearInterval(chat.timer);
+    chat.timer = setInterval(loadChat, 3000);
+  }
+  function loadChat() {
+    if (!chat.open) return;
+    var room = chat.room || '';
+    var url = 'chat?room=' + encodeURIComponent(room) + (chat.lastId ? '&after=' + chat.lastId : '');
+    apiFetch(url).then(function (j) {
+      if (!j || !j.ok) return;
+      chat.offline = !!j.offline;
+      var list = $('#v7ChatList');
+      if (!list) return;
+      var msgs = j.messages || [];
+      if (!msgs.length && !chat.lastId) {
+        chatEmpty(chat.offline
+          ? '아직 메시지가 없어요.<br>오프라인에서는 AI 라이벌이 가끔 답해요.'
+          : '첫 메시지를 남겨보세요!');
+      }
+      msgs.forEach(function (m) {
+        if (chat.seen[m.id]) return;
+        chat.seen[m.id] = true;
+        if (chat.lastId === 0 || !$('#v7ChatList .v7chat-empty')) {
+          var empty = $('#v7ChatList .v7chat-empty');
+          if (empty) empty.remove();
+        }
+        list.insertAdjacentHTML('beforeend', chatBubble(m));
+        chat.lastId = Math.max(chat.lastId, m.id);
+      });
+      if (msgs.length) chatScroll();
+      var note = $('#v7ChatNote');
+      if (note) note.style.display = chat.offline ? '' : 'none';
+    }).catch(function () {});
+  }
+  function sendChat() {
+    var inp = $('#v7ChatInput');
+    if (!inp) return;
+    var text = (inp.value || '').trim();
+    if (!text || chat.busy) return;
+    chat.busy = true;
+    var v = p7();
+    var cid = (v && v.charEq) || '';
+    apiFetch('chat', { room: chat.room || '', message: text, char_id: cid }).then(function (j) {
+      chat.busy = false;
+      if (!j || !j.ok) {
+        toast(j && j.error === 'too_fast' ? '잠깐! 조금 천천히 보내 주세요' : '메시지를 보내지 못했어요');
+        return;
+      }
+      inp.value = '';
+      var list = $('#v7ChatList');
+      if (list) {
+        var empty = $('#v7ChatList .v7chat-empty');
+        if (empty) empty.remove();
+        if (!chat.seen[j.message.id]) {
+          chat.seen[j.message.id] = true;
+          list.insertAdjacentHTML('beforeend', chatBubble(j.message));
+          chat.lastId = Math.max(chat.lastId, j.message.id);
+        }
+        if (j.reply && !chat.seen[j.reply.id]) {
+          chat.seen[j.reply.id] = true;
+          list.insertAdjacentHTML('beforeend', chatBubble(j.reply));
+          chat.lastId = Math.max(chat.lastId, j.reply.id);
+        }
+        chatScroll();
+      }
+      setTimeout(loadChat, 900);
+    }).catch(function () { chat.busy = false; toast('메시지를 보내지 못했어요'); });
+  }
+
+  /* ======================================================================
      6. ENGINE HOOKS
      ====================================================================== */
   function suppressCanvasBoss() { return true; }
@@ -1153,9 +1771,15 @@
     if (!c) return null;
     return { id: 'b_' + c.id, shape: c.shape, c1: c.c1, c2: c.c2, name: c.name };
   }
+  var lastCallIx = -1;
   function drawBossCall(ctx, lane, x, laneW, receptorY, a, G) {
     var sk = bossSkinFor(G);
     if (!sk) return;
+    if (G.boss && G.boss.callIx !== lastCallIx) {
+      lastCallIx = G.boss.callIx;
+      var bs = document.querySelector('#v7bossArt .v7-svg');
+      if (bs) poseStrike(bs);
+    }
     var cx = x + laneW / 2;
     var w = laneW * 0.52, h = Math.min(24, laneW * 0.36);
     var y = receptorY - (1 - a) * Math.min(160, receptorY * 0.55);
@@ -1172,10 +1796,30 @@
     ctx.restore();
   }
 
+  /* animated pose rig: idle breathing/sway + strike when acting ---------- */
+  function poseStrike(el) {
+    if (!el || !el.classList) return;
+    el.classList.remove('pose-strike');
+    void el.offsetWidth;
+    el.classList.add('pose-strike');
+    clearTimeout(el._poseT);
+    el._poseT = setTimeout(function () { el.classList.remove('pose-strike'); }, 430);
+  }
+  function poseDance(el) {
+    if (!el || !el.classList) return;
+    el.classList.add('pose-dance');
+    clearTimeout(el._danceT);
+    el._danceT = setTimeout(function () { el.classList.remove('pose-dance'); }, 620);
+  }
+
   /* per-character hit effects ------------------------------------------- */
   function spawnHit(effects, lane, cx, y, laneW, jr) {
     var c = equippedChar();
     if (!c) return false;
+    try {
+      var pv = document.querySelector('#v7playerArt .v7-svg');
+      if (pv) (jr === 'perfect' ? poseDance : poseStrike)(pv);
+    } catch (e) {}
     var n = jr === 'perfect' ? 12 : jr === 'great' ? 8 : 6;
     var color = c.c1, color2 = c.c2;
     for (var i = 0; i < n; i++) {
@@ -1278,6 +1922,16 @@
   }
   function onGameStart(G, song, opts) {
     removeBossArt();
+    applyJudgeWindows();
+    resetShield();
+    var hud2 = document.querySelector('#scrGame .hud2');
+    if (hud2 && !document.getElementById('v7abilityBadge')) {
+      var bd = document.createElement('div');
+      bd.id = 'v7abilityBadge';
+      bd.className = 'v7-ab';
+      hud2.appendChild(bd);
+    }
+    updateAbilityBadge();
     var v = p7();
     var me = equippedChar();
     var scr = document.getElementById('scrGame');
@@ -1408,6 +2062,15 @@
   function onFinish(G, grade, p) {
     var v = p7(); if (!v) return;
     var awarded = [];
+    /* awakening tokens and the equipped character's clear bonuses */
+    var m = mods();
+    var gainedTokens = Math.max(1, Math.round(10 + (m.tokenBonus - 10)));
+    v.tokens = (v.tokens || 0) + gainedTokens;
+    awarded.push('🔮 각성 토큰 +' + gainedTokens);
+    if (m.gemBonus && p) {
+      p.gems = (p.gems || 0) + m.gemBonus;
+      awarded.push('💎 ' + m.name + ' 보너스 +' + m.gemBonus);
+    }
     var isPG = grade === 'PG';
     var mode = G.round ? G.round.mode : 'solo';
     if (isPG) {
@@ -1495,6 +2158,9 @@
     p.stats = p.stats || {};
     p.stats.bossClears = 11;
     p.gems = 999999999;
+    v.tokens = 9999;
+    v.tokenWeek = weekKey();
+    v.tokenBought = 0;
     save();
     try { if (window.__rhythm && window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
     paintInfinity();
@@ -1611,6 +2277,14 @@
     enhanceIntro();
     bindRedeem();
     watchHome();
+    var gs = document.getElementById('scrGame');
+    if (gs && window.MutationObserver) {
+      new MutationObserver(function () {
+        var on = gs.classList.contains('is-active');
+        document.body.classList.toggle('v7-playing', on);
+        if (on && chat.open) closeChat();
+      }).observe(gs, { attributes: true, attributeFilter: ['class'] });
+    }
     loadEvents();
     var tries = 0;
     (function waitEngine() {
@@ -1673,6 +2347,19 @@
     suppressCanvasBoss: suppressCanvasBoss,
     decorateBossGrid: decorateBossGrid,
     handleCode: handleCode,
+    scoreMul: scoreMul,
+    holdMul: holdMul,
+    bossMul: bossMul,
+    dmgTakenMul: dmgTakenMul,
+    consumeShield: consumeShield,
+    mods: mods,
+    levelOf: levelOf,
+    isAwake: isAwake,
+    upgradeChar: upgradeChar,
+    awakenChar: awakenChar,
+    openCharDetail: openCharDetail,
+    ensureShopCard: ensureShopCard,
+    buyToken: buyTokens,
     openChars: openChars,
     openStarter: openStarter,
     renderTitles: renderTitles,

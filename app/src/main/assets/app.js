@@ -1442,7 +1442,8 @@
 
   function addScore(jr) {
     const base = jr === 'perfect' ? 300 : jr === 'great' ? 200 : 100;
-    G.score += Math.round(base * scoreMult() * (DIFFS[G.diff] ? DIFFS[G.diff].score : 1));
+    const v7m = (window.__v7 && window.__v7.scoreMul) ? window.__v7.scoreMul() : 1;
+    G.score += Math.round(base * scoreMult() * (DIFFS[G.diff] ? DIFFS[G.diff].score : 1) * v7m);
     /* a long combo hits the boss harder (up to +30 %) */
     const comboBoost = 1 + Math.min(G.combo, 100) * 0.003;
     bossDamage((jr === 'perfect' ? 1 : jr === 'great' ? 0.72 : jr === 'good' ? 0.4 : 0) * comboBoost);
@@ -1466,6 +1467,16 @@
   }
 
   function registerMiss(lane, label) {
+    if (window.__v7 && window.__v7.consumeShield && window.__v7.consumeShield()) {
+      G.counts.good++;
+      G.accN++;
+      G.accW += 0.4;
+      G.heads++;
+      G.score += Math.round(100 * scoreMult() * (DIFFS[G.diff] ? DIFFS[G.diff].score : 1));
+      showJudge('실드', 'good');
+      ring(lane, 'good');
+      return;
+    }
     if (G.item.shield > 0) {
       G.item.shield--;
       G.counts.good++;
@@ -1483,7 +1494,8 @@
     G.accN++;
     G.heads++;
     if (G.boss && !G.boss.defeated) {
-      G.boss.playerHp = Math.max(0, G.boss.playerHp - 4);
+      const v7d = (window.__v7 && window.__v7.dmgTakenMul) ? window.__v7.dmgTakenMul() : 1;
+      G.boss.playerHp = Math.max(0, G.boss.playerHp - 4 * v7d);
       if (G.frame % 3 === 0) renderBossBar();
     }
     showJudge(label || 'MISS', 'miss');
@@ -1547,7 +1559,8 @@
       if (G.combo > G.maxCombo) G.maxCombo = G.combo;
       G.counts.perfect++;
       G.accW += 1;
-      G.score += Math.round(180 * scoreMult() * (DIFFS[G.diff] ? DIFFS[G.diff].score : 1));
+      const v7h = (window.__v7 && window.__v7.holdMul) ? window.__v7.holdMul() : 1;
+      G.score += Math.round(180 * scoreMult() * (DIFFS[G.diff] ? DIFFS[G.diff].score : 1) * v7h);
       bossDamage(0.8);
       showJudge('HOLD +', 'perfect');
       burst(lane, 'perfect');
@@ -1919,22 +1932,8 @@
       G.rings.push({ lane: c.lane, life: 0.28, max: 0.28, color: '#ff3b7f' });
       try { Sound.cue(c.lane, 1 + (c.cycle % 3) * 0.07); } catch (e) {}
     }
-    let label = '';
-    const cyc = B.data.cycles;
-    for (let i = 0; i < cyc.length; i++) {
-      const c = cyc[i];
-      if (t >= c.callStart - 1.2 && t <= c.callEnd + 0.2) { label = '👾 보스 턴!'; break; }
-      if (t >= c.respStart - 1.2 && t <= c.respEnd + 0.45) { label = '🎯 내 턴! 똑같이 치세요!'; break; }
-    }
-    if (label !== B.lastBanner) {
-      B.lastBanner = label;
-      const el = document.getElementById('bossCall');
-      if (el) {
-        el.textContent = label;
-        el.classList.toggle('show', !!label);
-        if (label) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
-      }
-    }
+    /* v7.1: no turn banners or boss chatter during play. The call/response
+       is read from the notes themselves; only the victory message shows. */
     const dt = G.dtLast || 0.016;
     for (let i = 0; i < 4; i++) B.callFlash[i] = Math.max(0, B.callFlash[i] - dt * 0.95);
   }
@@ -1942,7 +1941,8 @@
   function bossDamage(d) {
     const b = G.round && G.round.boss;
     if (!b || b.defeated || !d) return;
-    b.dmg += d;
+    const v7b = (window.__v7 && window.__v7.bossMul) ? window.__v7.bossMul() : 1;
+    b.dmg += d * v7b;
     b.hp = Math.max(0, b.max - b.dmg);
     if (b.hp <= 0) {
       b.defeated = true;
@@ -1979,7 +1979,7 @@
     if (t === 'speed') {
       G.speedTarget = 1.5;
       setTimeout(() => { if (G.active && !G.finished && G.round && G.round.boss) G.speedTarget = 1; }, 4000);
-      if (atk) { atk.className = 'atk show'; atk.textContent = '⚠ 노트 속도 급증!'; }
+      if (atk) atk.className = 'atk';
     } else if (t === 'fog') {
       G.fog = 1;
       const fv = document.getElementById('fogVeil');
@@ -1988,13 +1988,13 @@
         G.fog = 0;
         if (fv) fv.classList.remove('show');
       }, 4500);
-      if (atk) { atk.className = 'atk fog show'; atk.textContent = '🌫 레인 안개!'; }
+      if (atk) atk.className = 'atk fog';
     } else {
       G.shake = 1;
       setTimeout(() => { G.shake = 0; }, 2600);
-      if (atk) { atk.className = 'atk shake show'; atk.textContent = '💥 화면 흔들림!'; }
+      if (atk) atk.className = 'atk shake';
     }
-    if (atk) setTimeout(() => atk.classList.remove('show'), 2400);
+    if (atk) setTimeout(() => { atk.className = 'atk'; }, 2400);
   }
 
   function renderBossBar() {
