@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Uvimmuwan beat</title>
+<meta name="ubm-version" content="7.8">
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/barlow-condensed-900.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -148,11 +149,6 @@
          href="https://www.youtube.com/@%EC%9C%A0%EB%B7%B4%EB%AC%B4%ED%99%9811"
          target="_blank" rel="noopener noreferrer">
         <span aria-hidden="true">📺</span><b>유뷤무환 유튜브</b><i>구독하러 가기 ↗</i>
-      </a>
-
-      <a id="linkParty" class="ytlink party" href="pickle://mini-app?id=c94e3ac0-c3b8-449e-a968-fb433b5ba77c"
-         data-apk-href="umswitch://partyhub" rel="noopener">
-        <span aria-hidden="true">🎮</span><b>U.M Party 100</b><i>파티 게임 · 바로가기 ↗</i>
       </a>
 
       <div class="sect">플레이 <b id="homeNoteTag">멜로디 · NORMAL</b></div>
@@ -336,6 +332,15 @@
       <div><h2 id="resTitle">곡</h2><p id="resMeta">NORMAL</p></div>
     </div>
     <div class="res-body">
+      <div class="v78-bubble" id="v78Bubble" aria-live="polite" hidden>
+        <span class="v78-b-portrait" id="v78BPortrait" aria-hidden="true"></span>
+        <span class="v78-b-body">
+          <b id="v78BName">캐릭터</b>
+          <span class="v78-b-tag" id="v78BTag" hidden>✨ 스페셜 스킨 대사</span>
+          <p id="v78BLine">대사</p>
+        </span>
+        <button id="v78BReplay" class="v78-b-replay" type="button">🔊 다시 듣기</button>
+      </div>
       <div class="res-card">
         <div class="newbest" id="resNew" style="display:none">NEW BEST</div>
         <div class="rank-badge" id="resRank"><span>S</span></div>
@@ -487,6 +492,14 @@
       <div class="setrow">
         <div class="sl"><b>레인 가이드</b><small>레인 구분선 표시</small></div>
         <button id="btnLaneGuide" class="toggle on" type="button" aria-pressed="true">켜짐</button>
+      </div>
+      <div class="setrow">
+        <div class="sl"><b>노트 파티클 이펙트</b><small>노트를 칠 때 터지는 입자</small></div>
+        <button id="btnParticles" class="toggle on" type="button" aria-pressed="true">켜짐</button>
+      </div>
+      <div class="setrow">
+        <div class="sl"><b>캐릭터 목소리</b><small>대사 듣기 · 결과 대사</small></div>
+        <button id="btnVoice" class="toggle on" type="button" aria-pressed="true">켜짐</button>
       </div>
       <div class="setrow">
         <div class="sl"><b>장착 노트 스킨</b><small id="setSkinName">오리지널 캡슐</small></div>
@@ -826,6 +839,7 @@
 
 </div>
 <script src="songs.js"></script>
+<script src="lines.js"></script>
 <script src="offline_api.js"></script>
 <script src="v6.js"></script>
 <script src="rig.js"></script>

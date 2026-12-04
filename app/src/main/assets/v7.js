@@ -51,9 +51,7 @@
     if (!m) return;
     var sheet = m.querySelector('.sheet') || m;
     if (!sheet) return;
-    for (var i = 0; i < sheet.children.length; i++) {
-      if (sheet.children[i].classList && sheet.children[i].classList.contains('v7-back')) return;
-    }
+    if (m.querySelector('.v7-back')) return;
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'v7-back';
@@ -131,6 +129,547 @@
   var CHAR_BY_ID = {};
   CHARACTERS.forEach(function (c) { CHAR_BY_ID[c.id] = c; });
   function charByStage(stage) { return CHARACTERS.filter(function (c) { return c.stage === stage; })[0] || null; }
+
+  /* ======================================================================
+     v7.8 · profiles, dialogue, voice, vocal recommendations
+     ====================================================================== */
+  var PROFILES = {
+    haru: { personality: '에너지 폭발 · 긍정 대장', age: 18, mbti: 'ENFP', height: 178 },
+    mio: { personality: '쿨한 츤데레 · 승부욕', age: 17, mbti: 'INTJ', height: 166 },
+    zero: { personality: '무심한 글리치 · 관찰자', age: 18, mbti: 'INTP', height: 181 },
+    yuri: { personality: '우아한 거울 · 완벽주의', age: 18, mbti: 'INFJ', height: 168 },
+    kai: { personality: '든든한 선배 · 느긋함', age: 19, mbti: 'ISTP', height: 183 },
+    byeol: { personality: '몽환적 아이돌 · 낭만', age: 17, mbti: 'INFP', height: 162 },
+    noa: { personality: '오만한 중력 · 자신감', age: 19, mbti: 'ENTJ', height: 185 },
+    sera: { personality: '화려한 프리즘 · 자존심', age: 18, mbti: 'ESFP', height: 170 },
+    ren: { personality: '질주 본능 · 무모한 열정', age: 18, mbti: 'ESTP', height: 180 },
+    arin: { personality: '따뜻한 피날레 · 공감', age: 19, mbti: 'ISFJ', height: 165 }
+  };
+  CHARACTERS.forEach(function (c) {
+    var p = PROFILES[c.id] || {};
+    c.personality = p.personality || '밝고 씩씩함';
+    c.age = p.age || 18;
+    c.mbti = p.mbti || 'ENFP';
+    c.height = p.height || 170;
+    c.genderLabel = c.gender === 'm' ? '남' : '여';
+  });
+  function profileChips(c) {
+    return '<span class="v78-prof"><i>성격</i>' + esc(c.personality) + '</span>' +
+      '<span class="v78-prof"><i>나이</i>' + c.age + '세</span>' +
+      '<span class="v78-prof"><i>MBTI</i>' + c.mbti + '</span>' +
+      '<span class="v78-prof"><i>성별</i>' + c.genderLabel + '</span>' +
+      '<span class="v78-prof"><i>키</i>' + c.height + 'cm</span>';
+  }
+
+  /* ---- voice profiles (Web Speech, per gender/personality) ------------- */
+  var VOICE = {
+    haru: { pitch: 1.16, rate: 1.14, gender: 'm' }, mio: { pitch: 1.34, rate: 1.04, gender: 'f' },
+    zero: { pitch: 0.82, rate: 0.92, gender: 'm' }, yuri: { pitch: 1.28, rate: 0.90, gender: 'f' },
+    kai: { pitch: 0.96, rate: 0.94, gender: 'm' }, byeol: { pitch: 1.46, rate: 1.06, gender: 'f' },
+    noa: { pitch: 0.78, rate: 0.88, gender: 'm' }, sera: { pitch: 1.40, rate: 1.10, gender: 'f' },
+    ren: { pitch: 1.06, rate: 1.18, gender: 'm' }, arin: { pitch: 1.32, rate: 0.96, gender: 'f' }
+  };
+  var voiceState = { spoken: 0, lastMode: '', lastText: '', lastChar: '', lastSkin: '', ac: null, voices: [] };
+
+  function linesFor(id) {
+    var B = window.UVIM_CHAR_LINES || {};
+    var c = B[id];
+    return c && c.all ? c.all : [];
+  }
+  function skinLinesFor(skinKey, id) {
+    var B = window.UVIM_SKIN_LINES || {};
+    return (B[skinKey] && B[skinKey][id]) || [];
+  }
+  /* which special skin is on the stage right now (null = default uniform) */
+  function skinKeyFor(id, variant) {
+    var v = variant || variantOf();
+    if (v === 'hidden') return 'hidden';
+    if (v === 'hanbok') {
+      var h = null;
+      try { h = holidayNow(); } catch (e) {}
+      var vv = p7();
+      if (h && vv && vv.charSkin && vv.charSkin['hday_' + h.id + '_' + id]) return 'hday_' + h.id;
+      return 'hanbok';
+    }
+    if (isAwake(id)) return 'awake';
+    return null;
+  }
+  function skinMeta(key) {
+    var M = window.UVIM_SKIN_META || {};
+    return M[key] || { label: '스페셜', emoji: '✨', badge: '✨ 스킨 전용 대사' };
+  }
+  /* Uniform random over the full 100-line pool; a worn special skin mixes its
+     own lines in (about one in three) and tags them. */
+  function pickLineEntry(id, opts) {
+    opts = opts || {};
+    var base = linesFor(id);
+    if (!base.length) return { text: '...', skin: false, skinKey: null };
+    var key = opts.skinKey !== undefined ? opts.skinKey : skinKeyFor(id, opts.variant);
+    var skin = key ? skinLinesFor(key, id) : [];
+    var useSkin = skin.length && (opts.forceSkin || Math.random() < (opts.skinChance == null ? 0.34 : opts.skinChance));
+    if (useSkin) {
+      var s = skin[Math.floor(Math.random() * skin.length)];
+      return { text: s, skin: true, skinKey: key, label: skinMeta(key).label };
+    }
+    return { text: base[Math.floor(Math.random() * base.length)], skin: false, skinKey: null };
+  }
+
+  function koVoices() {
+    try {
+      var vs = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      return (vs || []).filter(function (v) { return /^ko/i.test(v.lang || ''); });
+    } catch (e) { return []; }
+  }
+  function pickVoice(gender) {
+    var ko = koVoices();
+    if (!ko.length) return null;
+    var fem = /female|woman|여성|yuna|sora|heami|jiyun|seul|gyuri|nara|sumi|eun/i;
+    var male = /male|man|남성|minjun|jinho|hyun|gyeong|jun|young|seong/i;
+    var want = gender === 'f' ? fem : male;
+    var other = gender === 'f' ? male : fem;
+    var pick = ko.filter(function (v) { return want.test(v.name || ''); })[0];
+    if (pick) return pick;
+    pick = ko.filter(function (v) { return !other.test(v.name || ''); })[0];
+    return pick || ko[0];
+  }
+  function voiceAllowed() {
+    var E = api();
+    return !(E && E.settings && E.settings.voice === false);
+  }
+  function chimeFallback(id) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      if (!voiceState.ac) voiceState.ac = new AC();
+      var ac = voiceState.ac;
+      if (ac.state === 'suspended' && ac.resume) ac.resume();
+      var hash = 0, s = String(id || 'haru');
+      for (var i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) % 997;
+      var scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0];
+      var t0 = ac.currentTime + 0.02;
+      for (var n = 0; n < 3; n++) {
+        var osc = ac.createOscillator(), g = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = scale[(hash + n * 2) % scale.length];
+        g.gain.setValueAtTime(0.0001, t0 + n * 0.11);
+        g.gain.exponentialRampToValueAtTime(0.16, t0 + n * 0.11 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + n * 0.11 + 0.30);
+        osc.connect(g); g.connect(ac.destination);
+        osc.start(t0 + n * 0.11); osc.stop(t0 + n * 0.11 + 0.32);
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+  function stopVoice() {
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  function speakLine(id, text, opts) {
+    opts = opts || {};
+    var c = CHAR_BY_ID[id] || CHARACTERS[0];
+    var vp = VOICE[c.id] || VOICE.haru;
+    var entry = typeof text === 'string' ? { text: text, skin: !!opts.skin, skinKey: opts.skinKey || null }
+      : pickLineEntry(c.id, opts);
+    voiceState.lastText = entry.text;
+    voiceState.lastChar = c.id;
+    voiceState.lastSkin = entry.skin ? (entry.skinKey || '') : '';
+    if (!voiceAllowed() && !opts.force) { voiceState.lastMode = 'muted'; return { mode: 'muted', text: entry.text, entry: entry }; }
+    var mode = 'chime';
+    var spoke = false;
+    try {
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        stopVoice();
+        var u = new window.SpeechSynthesisUtterance(entry.text);
+        u.lang = 'ko-KR';
+        u.pitch = vp.pitch;
+        u.rate = vp.rate;
+        u.volume = 0.9;
+        var vv = pickVoice(vp.gender);
+        if (vv) u.voice = vv;
+        window.speechSynthesis.speak(u);
+        mode = 'tts';
+        spoke = true;
+      }
+    } catch (e) { spoke = false; }
+    if (!spoke) {
+      var ok = chimeFallback(c.id);
+      mode = ok ? 'chime' : 'none';
+    }
+    voiceState.spoken++;
+    voiceState.lastMode = mode;
+    return { mode: mode, text: entry.text, entry: entry, voice: vp };
+  }
+
+  /* ---- per-song vocal tag + recommended character ---------------------- */
+  var SONG_VOCAL = {
+    practice: 'duet', piano_starlight: 'duet', piano_dawnwaltz: 'duet', piano_glass: 'duet',
+    piano_comet: 'duet', piano_moon: 'duet', piano_firstsnow: 'duet', piano_waves: 'duet',
+    piano_drawer: 'duet', piano_lullaby: 'duet', piano_fireworks: 'duet',
+    piano_winterletter: 'duet', piano_encore: 'duet',
+    dalkom: 'female', nagil: 'female', seven: 'female', error0: 'male', ubimuhwan: 'male',
+    hidden: 'female', turnbless: 'male', zeroone: 'male', rewind: 'female', update: 'female',
+    believe: 'male', dontgive: 'male', anything: 'duet', life: 'male', lightend: 'female',
+    trace: 'female', welive: 'duet', mirror: 'female', npcdream: 'male', orbitout: 'male',
+    myorbit: 'female', totalref: 'female', nosignal: 'male', nextstage: 'duet',
+    countdown: 'duet', nextpage: 'duet', blueplanet: 'female', lastpage: 'duet',
+    blackhole: 'male', orbitout2: 'male', starcount: 'female', neonod: 'male', neongalaxy: 'duet'
+  };
+  var SONG_RECO = {
+    practice: ['haru', 'byeol'], piano_starlight: ['byeol', 'noa'], piano_dawnwaltz: ['sera', 'kai'],
+    piano_glass: ['yuri', 'zero'], piano_comet: ['sera', 'ren'], piano_moon: ['yuri', 'noa'],
+    piano_firstsnow: ['arin', 'kai'], piano_waves: ['byeol', 'haru'], piano_drawer: ['sera', 'zero'],
+    piano_lullaby: ['arin', 'noa'], piano_fireworks: ['byeol', 'ren'],
+    piano_winterletter: ['yuri', 'kai'], piano_encore: ['arin', 'haru'],
+    dalkom: ['byeol'], nagil: ['yuri'], seven: ['sera'], error0: ['zero'], ubimuhwan: ['kai'],
+    hidden: ['byeol'], turnbless: ['haru'], zeroone: ['zero'], rewind: ['yuri'], update: ['sera'],
+    believe: ['kai'], dontgive: ['ren'], anything: ['ren', 'byeol'], life: ['noa'],
+    lightend: ['arin'], trace: ['yuri'], welive: ['haru', 'arin'], mirror: ['yuri'],
+    npcdream: ['zero'], orbitout: ['ren'], myorbit: ['byeol'], totalref: ['sera'],
+    nosignal: ['noa'], nextstage: ['ren', 'arin'], countdown: ['haru', 'sera'],
+    nextpage: ['kai', 'yuri'], blueplanet: ['arin'], lastpage: ['noa', 'arin'],
+    blackhole: ['noa'], orbitout2: ['ren'], starcount: ['byeol'], neonod: ['ren'],
+    neongalaxy: ['zero', 'sera']
+  };
+  var VOCAL_LABEL = { female: '여성 보컬', male: '남성 보컬', duet: '듀엣 · 혼성' };
+  function vocalOf(song) {
+    if (!song) return 'duet';
+    return song.vocal || SONG_VOCAL[song.key] || 'duet';
+  }
+  function recoFor(song) {
+    var r = (song && SONG_RECO[song.key]) || null;
+    if (r && r.length) return r;
+    var v = vocalOf(song);
+    if (v === 'female') return ['byeol'];
+    if (v === 'male') return ['haru'];
+    return ['haru', 'byeol'];
+  }
+  function recoChips(song, opts) {
+    opts = opts || {};
+    var ids = recoFor(song);
+    var v = vocalOf(song);
+    var html = '<span class="v78-reco-lbl">⭐ 추천</span>';
+    ids.forEach(function (id) {
+      var c = CHAR_BY_ID[id];
+      if (!c) return;
+      var owned = hasChar(id);
+      html += '<button type="button" class="v78-reco-chip' + (owned ? '' : ' locked') + '"' +
+        ' data-reco="' + id + '" style="--k1:' + c.c1 + ';--k2:' + c.c2 + '"' +
+        ' title="' + esc(c.name + ' · ' + c.mbti + ' · ' + v) + '">' +
+        '<i></i>' + esc(c.name) + (owned ? '' : ' 🔒') + '</button>';
+    });
+    html += '<span class="v78-vocal v78-vocal-' + v + '">' + VOCAL_LABEL[v] + '</span>';
+    return html;
+  }
+  function equipRecommended(id, song) {
+    var c = CHAR_BY_ID[id];
+    if (!c) return false;
+    if (!hasChar(id)) {
+      toast(c.name + '는 STAGE ' + c.stage + '를 클리어하면 열려요');
+      return false;
+    }
+    equipChar(id);
+    toast('⭐ ' + c.name + ' 장착! · ' + c.mbti + ' · ' + (song ? ('「' + song.title + '」 추천') : '추천 캐릭터'));
+    try { renderChars(); refreshHomeBadges(); updateHomeCharBar(); } catch (e) {}
+    return true;
+  }
+
+  /* ---- v7.8 UI: home / select character buttons, previews, result bubble */
+  var lastResultEntry = null;
+  function updateHomeCharBar() {
+    var bar = $('#v78HomeBar');
+    if (!bar) return;
+    var me = equippedChar();
+    if (!me) { bar.innerHTML = ''; return; }
+    var vr = variantOf();
+    bar.innerHTML = portrait(me.id, { w: 62, variant: vr }) +
+      '<span class="v78-hb-txt"><b>' + esc(me.name) + ' <small>' + me.en + '</small></b>' +
+      '<i>' + esc(me.personality) + ' · ' + me.age + '세 · ' + me.mbti + ' · ' + me.genderLabel + ' · ' + me.height + 'cm</i></span>' +
+      '<span class="v78-hb-go" aria-hidden="true">프로필 →</span>';
+    bar.addEventListener('click', function () { openChars(); });
+  }
+  function ensureV78Bars() {
+    var home = $('#scrHome .home');
+    if (home && !$('#v78HomeBar')) {
+      var hero = home.querySelector('.hero');
+      var bar = document.createElement('div');
+      bar.id = 'v78HomeBar';
+      bar.className = 'v78-homebar';
+      if (hero && hero.parentNode) hero.parentNode.insertBefore(bar, hero.nextSibling);
+      else home.insertBefore(bar, home.firstChild);
+      var pick = document.createElement('button');
+      pick.type = 'button';
+      pick.id = 'btnV78CharPick';
+      pick.className = 'v78-homepick';
+      pick.innerHTML = '<em>🎭</em><b>캐릭터 선택</b><i>10명의 프로필 · 대사 · 목소리</i>';
+      pick.addEventListener('click', function () { openChars(); });
+      bar.parentNode.insertBefore(pick, bar);
+      updateHomeCharBar();
+    }
+    var top = $('#scrSelect .res-top');
+    if (top && !$('#btnSelectChars')) {
+      var sb = document.createElement('button');
+      sb.type = 'button';
+      sb.id = 'btnSelectChars';
+      sb.className = 'v78-selchar';
+      sb.innerHTML = '🎭 캐릭터';
+      sb.addEventListener('click', function () { openChars(); });
+      var gem = top.querySelector('.gem');
+      if (gem && gem.parentNode) gem.parentNode.insertBefore(sb, gem);
+      else top.appendChild(sb);
+    }
+  }
+
+  function ensureCharVoiceBar() {
+    var sheet = $('#modalChars .sheet');
+    if (!sheet || $('#v78CharVoice')) return;
+    var box = document.createElement('div');
+    box.id = 'v78CharVoice';
+    box.className = 'v78-charvoice';
+    box.innerHTML =
+      '<div class="v78-cv-line"><div class="v78-cv-top"><b id="v78CharVoiceName">캐릭터</b>' +
+      '<span id="v78SkinBadge" class="v78-skinbadge" hidden>✨ 스킨 전용 대사</span></div>' +
+      '<p id="v78CharLine">「🔊 대사 듣기」를 눌러 목소리를 들어 보세요.</p></div>' +
+      '<button type="button" id="btnVoicePreview" class="v78-voicebtn">🔊 대사 듣기</button>';
+    var grid = $('#charGrid');
+    if (grid && grid.parentNode) grid.parentNode.insertBefore(box, grid);
+    else sheet.insertBefore(box, sheet.querySelector('.btn.close'));
+    var b = $('#btnVoicePreview');
+    if (b) b.addEventListener('click', function () {
+      var me = equippedChar() || CHARACTERS[0];
+      previewVoice(me.id, {});
+    });
+  }
+  function previewVoice(id, opts) {
+    opts = opts || {};
+    var c = CHAR_BY_ID[id];
+    if (!c) return null;
+    var key = opts.skinKey !== undefined ? opts.skinKey : skinKeyFor(id, opts.variant);
+    var entry = pickLineEntry(id, { skinKey: key, forceSkin: !!opts.skin });
+    var res = speakLine(id, entry.text, { force: true, skin: entry.skin, skinKey: entry.skinKey });
+    var line = $('#v78CharLine');
+    var name = $('#v78CharVoiceName');
+    var badge = $('#v78SkinBadge');
+    if (name) name.textContent = c.name + ' · ' + c.mbti + ' · ' + c.age + '세';
+    if (line) line.textContent = (entry.skin ? '✨ ' : '') + entry.text;
+    if (badge) {
+      badge.hidden = !entry.skin;
+      badge.textContent = entry.skin ? skinMeta(entry.skinKey).badge : '';
+    }
+    return res;
+  }
+  function previewSkinVoice(id, key) {
+    var c = CHAR_BY_ID[id];
+    if (!c || !key) return null;
+    var entry = pickLineEntry(id, { skinKey: key, forceSkin: true });
+    speakLine(id, entry.text, { force: true, skin: true, skinKey: key });
+    toast(skinMeta(key).emoji + ' ' + skinMeta(key).label + ' 전용 대사 · ' + entry.text, 3800);
+    return entry;
+  }
+  function voiceButtonFor(c) {
+    return '<button type="button" class="v78-cardvoice" data-voice="' + c.id + '" aria-label="' + esc(c.name) + ' 대사 듣기">🔊</button>';
+  }
+  function bindCardVoices(scope) {
+    Array.prototype.forEach.call((scope || document).querySelectorAll('.v78-cardvoice'), function (b) {
+      if (b.__v78) return;
+      b.__v78 = true;
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        previewVoice(b.dataset.voice, {});
+      });
+    });
+  }
+
+  function ensureResultBubble() {
+    var b = $('#v78Bubble');
+    if (!b || b.__v78) return;
+    b.__v78 = true;
+    var r = $('#v78BReplay');
+    if (r) r.addEventListener('click', function () {
+      if (!lastResultEntry) return;
+      var me = equippedChar();
+      if (me) speakLine(me.id, lastResultEntry.text, { force: true, skin: lastResultEntry.skin, skinKey: lastResultEntry.skinKey });
+    });
+  }
+  function showResultLine(G, grade) {
+    ensureResultBubble();
+    var box = $('#v78Bubble');
+    var me = equippedChar();
+    if (!box || !me) return null;
+    var variant = variantOf();
+    var entry = pickLineEntry(me.id, { variant: variant });
+    lastResultEntry = entry;
+    var portraitEl = $('#v78BPortrait');
+    if (portraitEl) portraitEl.innerHTML = portrait(me.id, { w: 64, variant: variant });
+    var nameEl = $('#v78BName');
+    if (nameEl) nameEl.textContent = me.name + ' · ' + me.mbti;
+    var tag = $('#v78BTag');
+    if (tag) {
+      tag.hidden = !entry.skin;
+      tag.textContent = entry.skin ? '✨ 스페셜 스킨 대사 · ' + skinMeta(entry.skinKey).label : '';
+    }
+    var line = $('#v78BLine');
+    if (line) line.textContent = entry.text;
+    box.hidden = false;
+    box.classList.toggle('skin', !!entry.skin);
+    if (voiceAllowed()) {
+      setTimeout(function () {
+        try { speakLine(me.id, entry.text, { skin: entry.skin, skinKey: entry.skinKey }); } catch (e) {}
+      }, 420);
+    }
+    return entry;
+  }
+
+  function ensurePickReco() {
+    var sheet = $('#modalPick .sheet');
+    if (!sheet || $('#v78PickReco')) return;
+    var box = document.createElement('div');
+    box.id = 'v78PickReco';
+    box.className = 'v78-pickreco';
+    var grid = $('#pickGrid');
+    if (grid && grid.parentNode) grid.parentNode.insertBefore(box, grid);
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-pick-reco]');
+      if (!b || !pickCtx) return;
+      e.preventDefault();
+      var id = b.dataset.pickReco;
+      if (!hasChar(id)) { toast(CHAR_BY_ID[id].name + '는 아직 잠긴 캐릭터예요'); return; }
+      pickSel = id;
+      renderPick();
+    });
+  }
+  function renderPickReco() {
+    ensurePickReco();
+    var box = $('#v78PickReco');
+    if (!box) return;
+    if (!pickCtx || !pickCtx.song) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="v78-pickreco-row">' + recoChips(pickCtx.song) + '</div>' +
+      '<small>⭐ 추천을 누르면 그 캐릭터로 바로 선택돼요 · ' + VOCAL_LABEL[vocalOf(pickCtx.song)] + '</small>';
+  }
+
+  /* ======================================================================
+     v7.8 · gacha opening: charging orb, tier effects, clean skip
+     ====================================================================== */
+  var gachaShow = { open: false, timers: [], results: [], tier: 'rare' };
+  function gachaTierOf(item) {
+    if (!item) return 'common';
+    if (item.holiday || item.rarity === 'legend') return 'legend';
+    if (item.rarity === 'epic' || item.rarity === 'unique') return 'epic';
+    if (item.rarity === 'rare') return 'rare';
+    return 'common';
+  }
+  var TIER_LABEL = { common: 'COMMON', rare: 'RARE', epic: 'EPIC', legend: 'LEGENDARY' };
+  function clearGachaTimers() {
+    (gachaShow.timers || []).forEach(function (t) { clearTimeout(t); });
+    gachaShow.timers = [];
+  }
+  function ensureGachaOpenUI() {
+    if ($('#v7GachaOpen')) return;
+    var d = document.createElement('div');
+    d.id = 'v7GachaOpen';
+    d.className = 'v78-gacha-open';
+    d.hidden = true;
+    d.innerHTML =
+      '<div class="v78-go-veil"></div>' +
+      '<div class="v78-go-stage">' +
+      '<div class="v78-go-orb" id="v78GoOrb"><i class="r1"></i><i class="r2"></i><i class="r3"></i><b>🎁</b></div>' +
+      '<div class="v78-go-title" id="v78GoTitle">뽑기 오픈!</div>' +
+      '<div class="v78-go-cards" id="v78GoCards"></div>' +
+      '</div>' +
+      '<button type="button" class="v78-go-skip" id="v78GoSkip">⏭️ 스킵</button>';
+    document.body.appendChild(d);
+    var sk = $('#v78GoSkip');
+    if (sk) sk.addEventListener('click', function (e) { e.preventDefault(); gachaSkip(); });
+  }
+  function gachaCardHTML(r, i) {
+    var item = r.item || {};
+    var tier = gachaTierOf(item);
+    var inner = '';
+    if (r.tab === 'char' || item.char) inner = portrait(item.char || 'haru', { w: 92, variant: 'hanbok' });
+    else inner = '<canvas width="120" height="56" data-shape="' + esc(item.shape || 'pill') + '" data-c1="' + (item.c1 || '#889') + '" data-c2="' + (item.c2 || '#556') + '"></canvas>';
+    return '<div class="v78-go-card tier-' + tier + '" data-i="' + i + '" style="animation-delay:' + (i * 40) + 'ms">' +
+      '<span class="v78-go-beam"></span><span class="v78-go-ring"></span>' +
+      '<span class="v78-go-confetti">' + '<i></i><i></i><i></i><i></i><i></i><i></i>' + '</span>' +
+      inner +
+      '<b>' + esc(item.name || '아이템') + '</b>' +
+      '<small>' + TIER_LABEL[tier] + (r.dup ? ' · +30💎' : ' · NEW') + '</small>' +
+      '</div>';
+  }
+  function gachaReveal(results, opts) {
+    opts = opts || {};
+    ensureGachaOpenUI();
+    var box = $('#v7GachaOpen');
+    var cards = $('#v78GoCards');
+    var orb = $('#v78GoOrb');
+    var title = $('#v78GoTitle');
+    if (!box || !cards) return false;
+    clearGachaTimers();
+    results = results || [];
+    gachaShow.results = results.slice();
+    var top = 'common';
+    results.forEach(function (r) {
+      var t = gachaTierOf(r.item);
+      if (t === 'legend' || (t === 'epic' && top !== 'legend') || (t === 'rare' && top === 'common')) top = t;
+    });
+    gachaShow.tier = top;
+    gachaShow.open = true;
+    box.hidden = false;
+    box.className = 'v78-gacha-open open tier-' + top;
+    if (title) title.textContent = top === 'legend' ? '전설의 무대!' : top === 'epic' ? '빛이 터진다!' : '뽑기 오픈!';
+    cards.innerHTML = results.map(gachaCardHTML).join('');
+    /* paint note-shape canvases */
+    Array.prototype.forEach.call(cards.querySelectorAll('canvas[data-shape]'), function (cv) {
+      try { paintShape(cv, cv.dataset.shape, cv.dataset.c1, cv.dataset.c2); } catch (e) {}
+    });
+    if (orb) { orb.classList.remove('burst'); void orb.offsetWidth; orb.classList.add('charge'); }
+    if (opts.instant) {
+      cards.classList.add('all');
+      Array.prototype.forEach.call(cards.children, function (c) { c.classList.add('show'); });
+      return true;
+    }
+    gachaShow.timers.push(setTimeout(function () {
+      if (orb) { orb.classList.remove('charge'); orb.classList.add('burst'); }
+      if (title) title.textContent = TIER_LABEL[top] + '!';
+      cards.classList.add('all');
+      Array.prototype.forEach.call(cards.children, function (c, i) {
+        gachaShow.timers.push(setTimeout(function () { c.classList.add('show'); }, 80 + i * 105));
+      });
+      gachaShow.timers.push(setTimeout(function () { gachaClose(true); }, 80 + results.length * 105 + 900));
+    }, opts.chargeMs == null ? 620 : opts.chargeMs));
+    return true;
+  }
+  function gachaClose(fade) {
+    var box = $('#v7GachaOpen');
+    gachaShow.open = false;
+    clearGachaTimers();
+    if (!box) return;
+    if (fade) {
+      box.classList.add('closing');
+      setTimeout(function () {
+        box.hidden = true;
+        box.classList.remove('closing', 'open');
+      }, 220);
+    } else {
+      box.hidden = true;
+      box.classList.remove('closing', 'open');
+    }
+  }
+  function gachaSkip() {
+    var box = $('#v7GachaOpen');
+    var cards = $('#v78GoCards');
+    clearGachaTimers();
+    if (cards) {
+      Array.prototype.forEach.call(cards.children, function (c) { c.classList.add('show'); });
+      cards.classList.add('all');
+    }
+    gachaShow.open = false;
+    if (box) {
+      box.hidden = true;
+      box.classList.remove('open', 'closing', 'burst');
+    }
+    var grid = $('#v7GachaResult');
+    if (grid) grid.classList.add('revealed');
+    return gachaShow.results.length;
+  }
+
 
   /* --------------------------- character abilities ---------------------- */
   var ABILITY_DEFS = {
@@ -704,8 +1243,8 @@
 
     /* character gallery */
     html += '<div id="modalChars" class="modal v7modal"><div class="sheet wide">' +
-      '<h3>🧑‍🎤 캐릭터 <span class="v7count" id="charCount">0/10</span></h3>' +
-      '<p class="sub">보유 캐릭터를 장착하면 <b>고유 능력</b>이 켜지고, <b>✦각성</b>하면 노트를 칠 때마다 그 캐릭터만의 <b>전용 타격 이펙트</b>까지 터져요. 카드를 눌러 강화·각성하세요.</p>' +
+      '<h3>🎭 캐릭터 선택 <span class="v7count" id="charCount">0/10</span></h3>' +
+      '<p class="sub">10명 모두 <b>성격 · 나이 · MBTI · 성별 · 키</b> 프로필이 있어요. 카드를 눌러 프로필과 <b>100개 대사</b>를 확인하고, 🔊 대사 듣기로 목소리를 들어 보세요.</p>' +
       '<div class="v7tokline"><span id="charTokens">🔮 각성 토큰 0개</span><span>강화 100/200/500💎</span></div>' +
       '<div class="v7variants" id="charVariants"></div>' +
       '<div class="v7chgrid" id="charGrid"></div>' +
@@ -863,6 +1402,7 @@
       }
     });
     refreshHomeBadges();
+    ensureV78Bars();
   }
 
   function refreshHomeBadges() {
@@ -975,6 +1515,7 @@
         '<b>' + (owned ? c.name : '???') + ' <small>' + c.en + '</small></b>' +
         '<i>' + c.alias + '</i>' +
         '<em>' + (owned ? (ABILITY_DEFS[c.ability] ? ABILITY_DEFS[c.ability].icon + ' ' + ABILITY_DEFS[c.ability].name : '') : 'STAGE ' + c.stage + ' 클리어로 해금') + '</em>' +
+        '<span class="v78-cardprof">' + profileChips(c) + '</span>' +
         (owned ? '<span class="v7lv">Lv.' + lv + (aw ? ' ✦' : '') + '</span>' : '') +
         '<span class="v7tick">' + (eq && eq.id === c.id ? '장착' : '') + '</span>';
       card.addEventListener('click', function () {
@@ -987,6 +1528,17 @@
       });
       grid.appendChild(card);
     });
+    ensureCharVoiceBar();
+    bindCardVoices(grid);
+    updateHomeCharBar();
+    var vb = $('#v78CharVoiceName');
+    if (vb) {
+      var eql = equippedChar();
+      if (eql) vb.textContent = eql.name + ' · ' + eql.mbti + ' · ' + eql.age + '세';
+      var bg = $('#v78SkinBadge');
+      var sk = eql ? skinKeyFor(eql.id) : null;
+      if (bg) { bg.hidden = !sk; bg.textContent = sk ? skinMeta(sk).badge : ''; }
+    }
   }
 
   /* --------------------------- pre-play pick ---------------------------- */
@@ -1021,7 +1573,8 @@
       card.style.setProperty('--k2', c.c2);
       card.innerHTML = (owned ? portrait(c.id, { w: 96, variant: c.id === (v.charEq || '') ? variantOf() : 'uniform' })
         : '<span class="v7-lockportrait">🔒</span>') +
-        '<b>' + (owned ? c.name : '???') + '</b><i>' + c.alias + '</i>';
+        '<b>' + (owned ? c.name : '???') + '</b><i>' + c.alias + '</i>' +
+        '<span class="v78-pickprof">' + c.mbti + ' · ' + c.age + '세 · ' + c.genderLabel + ' · ' + c.height + 'cm</span>';
       card.addEventListener('click', function () {
         if (!owned) { toast('아직 잠긴 캐릭터예요'); return; }
         pickSel = c.id;
@@ -1031,6 +1584,7 @@
       card.dataset.pick = c.id;
       grid.appendChild(card);
     });
+    renderPickReco();
   }
   function cancelPick() {
     pickCtx = null;
@@ -1378,6 +1932,7 @@
     save();
     try { if (window.__rhythm && window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
     renderV7Results(results);
+    try { gachaReveal(results); } catch (e) {}
     renderV7Gacha(tab);
     var news = results.filter(function (r) { return !r.dup; }).length;
     toast((isFree ? '무료 뽑기! ' : times + '회 뽑기! ') + '새 아이템 ' + news + '개 · 중복 보석 +' + ((times - news) * 30), 4200);
@@ -1459,6 +2014,7 @@
     save();
     try { if (window.__rhythm && window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
     renderV7Results(got);
+    try { gachaReveal(got); } catch (e) {}
     renderV7Gacha('char');
     var news = got.filter(function (r) { return !r.dup; }).length;
     toast(h.emoji + ' ' + h.name + ' 한정 뽑기! 새 스킨 ' + news + '개' + (times - news ? ' · 중복 +' + ((times - news) * 60) + '💎' : ''), 4200);
@@ -1483,8 +2039,11 @@
         var d = document.createElement('div');
         d.className = 'sk2' + (got ? '' : ' locked') + (v.variant === 'hanbok' && equippedChar() && equippedChar().id === s.char ? ' on' : '');
         d.innerHTML = '<b>' + (got ? s.name : '???') + '</b><small>' + (got ? '눌러서 장착' : '뽑기로 획득') +'</small>' +
-          (got ? portrait(s.char, { w: 54, variant: 'hanbok' }) : '<span class="v7-lockportrait small">🔒</span>');
+          (got ? portrait(s.char, { w: 54, variant: 'hanbok' }) : '<span class="v7-lockportrait small">🔒</span>') +
+          (got ? '<button type="button" class="v78-skinvoice" data-skinvoice="hanbok">🔊 스킨 대사</button>' : '');
         if (got) d.addEventListener('click', function () { v7Equip('char', s); });
+        var sv = d.querySelector('.v78-skinvoice');
+        if (sv) sv.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); previewSkinVoice(s.char, 'hanbok'); });
         own.appendChild(d);
       });
       /* holiday skins won from a limited banner */
@@ -1499,7 +2058,10 @@
         var d2 = document.createElement('div');
         d2.className = 'sk2 hday' + (equippedChar() && equippedChar().id === cid && v.variant === 'hanbok' ? ' on' : '');
         d2.innerHTML = '<b>' + (hh ? hh.emoji : '🎁') + ' ' + (hh ? hh.name : '한정') + ' · ' + ch.name + '</b>' +
-          '<small>눌러서 장착</small>' + portrait(cid, { w: 54, variant: 'hanbok' });
+          '<small>눌러서 장착</small>' + portrait(cid, { w: 54, variant: 'hanbok' }) +
+          '<button type="button" class="v78-skinvoice" data-skinvoice="hday_' + hid + '">🔊 스킨 대사</button>';
+        var sv2 = d2.querySelector('.v78-skinvoice');
+        if (sv2) sv2.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); previewSkinVoice(cid, 'hday_' + hid); });
         d2.addEventListener('click', function () {
           v.charEq = cid; v.variant = 'hanbok'; save();
           renderV7Gacha('char'); renderChars();
@@ -1710,8 +2272,17 @@
     for (var i = 1; i <= MAX_LEVEL; i++) seg += '<i class="' + (i <= lv ? 'on' : '') + '"></i>';
     var html = '<div class="v7d-top">' +
       portrait(id, { w: 186, tall: true, variant: variantOf() }) +
-      '<div class="v7d-id"><b>' + c.name + '</b><small>' + c.en + ' · ' + (c.gender === 'm' ? '남' : '여') + '</small>' +
+      '<div class="v7d-id"><b>' + c.name + '</b><small>' + c.en + ' · ' + c.genderLabel + '</small>' +
       '<i>' + c.alias + '</i><em>' + esc(c.quote) + '</em></div></div>';
+    var dkey = skinKeyFor(id);
+    html += '<div class="v78-detailprof">' + profileChips(c) + '</div>' +
+      '<div class="v78-detailvoice">' +
+      '<div class="v78-dv-top"><b>🎙 ' + esc(c.name) + '의 목소리</b>' +
+      '<span class="v78-skinbadge" id="v78DetailBadge"' + (dkey ? '' : ' hidden') + '>' +
+      (dkey ? skinMeta(dkey).badge : '') + '</span></div>' +
+      '<p id="v78DetailLine">🔊 대사 듣기를 누르면 이 캐릭터의 목소리로 대사를 들려줘요.</p>' +
+      '<div class="v78-dv-btns"><button type="button" id="btnDetailVoice" class="v78-voicebtn">🔊 대사 듣기</button>' +
+      '<button type="button" id="btnDetailSkinVoice" class="v78-voicebtn skin">✨ 스킨 전용 대사</button></div></div>';
     if (!owned) {
       html += '<p class="sub" style="margin-top:12px">STAGE ' + c.stage + '를 클리어하면 해금됩니다.</p>' +
         '<button class="btn close" id="btnCharDetailClose2">닫기</button>';
@@ -1772,6 +2343,24 @@
       renderCharDetail(id);
       renderChars();
       toast(c.name + ' 장착! ' + ab.name + ' Lv.' + lv);
+    });
+    var dv = $('#btnDetailVoice');
+    if (dv) dv.addEventListener('click', function () {
+      var res = previewVoice(id, {});
+      var ln = $('#v78DetailLine');
+      var bg = $('#v78DetailBadge');
+      if (ln && res) ln.textContent = (res.entry.skin ? '✨ ' : '') + res.entry.text;
+      if (bg) { bg.hidden = !(res && res.entry.skin); bg.textContent = res && res.entry.skin ? skinMeta(res.entry.skinKey).badge : ''; }
+    });
+    var dsv = $('#btnDetailSkinVoice');
+    if (dsv) dsv.addEventListener('click', function () {
+      var k = dkey || skinKeyFor(id);
+      if (!k) { toast('한복 · 히든 · 한정 스킨을 착용하면 전용 대사가 열려요'); return; }
+      var entry = previewSkinVoice(id, k);
+      var ln = $('#v78DetailLine');
+      var bg = $('#v78DetailBadge');
+      if (ln && entry) ln.textContent = '✨ ' + entry.text;
+      if (bg) { bg.hidden = false; bg.textContent = skinMeta(k).badge; }
     });
     $$('#charDetailBody .v7variants button').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -2834,6 +3423,7 @@
       lastTags = awarded;
       setTimeout(function () { toast(awarded.join(' · '), 5200); }, 400);
     }
+    try { showResultLine(G, grade); } catch (e) {}
     refreshHomeBadges();
   }
   var lastTags = null;
@@ -3715,11 +4305,19 @@
     if (!document.getElementById('scrHome')) { setTimeout(boot, 300); return; }
     injectUI();
     injectGacha();
+    ensureV78Bars();
+    ensureCharVoiceBar();
+    ensureResultBubble();
+    try {
+      if (window.speechSynthesis) {
+        window.speechSynthesis.getVoices();
+        window.speechSynthesis.onvoiceschanged = function () { voiceState.voices = koVoices(); };
+      }
+    } catch (e) {}
     installBackArrows();
     enhanceIntro();
     bindRedeem();
     watchHome();
-    syncPartyLink();
     var gs = document.getElementById('scrGame');
     if (gs && window.MutationObserver) {
       new MutationObserver(function () {
@@ -3775,68 +4373,9 @@
   }
 
   /* public hooks used by app.js */
-  /* ---- v7.6 🎮 U.M Party 100 quick switch ------------------------------
-     One tap from home to the party game. Inside the Android APK the
-     `umswitch://partyhub` link is intercepted by MainActivity: it launches
-     com.ubimuhwan.partyhub when it is installed and otherwise sends the player
-     to the release page. A Pickle mini-app cannot open a native package, so
-     there we route to the party mini-app as soon as one is registered
-     (PARTY.miniAppId) and otherwise say where it opens. */
-  var PARTY = {
-    scheme: 'umswitch://partyhub',
-    pkg: 'com.ubimuhwan.partyhub',
-    miniAppId: 'c94e3ac0-c3b8-449e-a968-fb433b5ba77c',   /* 🎮 U.M Party 100 (mini-app) */
-    releases: 'https://github.com/jwpark12130-cloud/Uvimmuwan-beat/releases/latest'
-  };
-  function partySwitch(ev) {
-    if (window.__UVM_APK) {
-      /* native shell: prefer the JS bridge, and fall back to the scheme link */
-      try {
-        if (window.UVMNative && typeof window.UVMNative.openPartyHub === 'function') {
-          if (ev) ev.preventDefault();
-          window.UVMNative.openPartyHub();
-          return false;
-        }
-      } catch (e) {}
-      return true;
-    }
-    /* In the app the <a> already points at the party mini-app
-       (pickle://mini-app?id=...), so the tap is left alone.  If the screen is
-       still here a moment later the address did not open anything, so point at
-       the tab list instead of leaving a dead tap. */
-    if (PARTY.miniAppId) {
-      setTimeout(function () {
-        if (document.visibilityState === 'visible') {
-          toast('🎮 U.M Party 100은 앱 하단 탭에서 바로 열 수 있어요', 2800);
-        }
-      }, 700);
-      return true;
-    }
-    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-    toast('🎮 U.M Party 100은 유뷤무환 리듬 앱(APK)에서 열 수 있어요', 3400);
-    return false;
-  }
-  function syncPartyLink() {
-    var a = document.getElementById('linkParty');
-    if (!a) return;
-    if (window.__UVM_APK) {
-      var apkHref = a.getAttribute('data-apk-href') || PARTY.scheme;
-      if (a.getAttribute('href') !== apkHref) a.setAttribute('href', apkHref);
-      return;
-    }
-    var href = PARTY.miniAppId ? 'pickle://mini-app?id=' + PARTY.miniAppId : '';
-    if (href && a.getAttribute('href') !== href) a.setAttribute('href', href);
-    var note = a.querySelector('i');
-    if (note) note.textContent = '파티 게임 · 바로가기 ↗';
-  }
-  document.addEventListener('click', function (ev) {
-    var t = ev.target;
-    if (t && t.closest && t.closest('#linkParty')) partySwitch(ev);
-  }, true);
-
+  window.UBM_VERSION = '7.8';
   window.__v7 = {
-    version: '7.7',
-    party: PARTY,
+    version: '7.8',
     characters: CHARACTERS,
     charByStage: charByStage,
     titles: TITLES,
@@ -3882,6 +4421,32 @@
     openStarter: openStarter,
     renderTitles: renderTitles,
     openEvents: openEvents,
+    profiles: PROFILES,
+    profileChips: profileChips,
+    linesFor: linesFor,
+    skinLinesFor: skinLinesFor,
+    skinKeyFor: skinKeyFor,
+    pickLineEntry: pickLineEntry,
+    speakLine: speakLine,
+    stopVoice: stopVoice,
+    previewVoice: previewVoice,
+    previewSkinVoice: previewSkinVoice,
+    voiceStats: function () {
+      return { spoken: voiceState.spoken, lastMode: voiceState.lastMode, lastText: voiceState.lastText,
+        lastChar: voiceState.lastChar, lastSkin: voiceState.lastSkin,
+        koVoices: koVoices().length, allowed: voiceAllowed() };
+    },
+    vocalOf: vocalOf,
+    recoFor: recoFor,
+    recoChips: recoChips,
+    equipRecommended: equipRecommended,
+    showResultLine: showResultLine,
+    lastResultEntry: function () { return lastResultEntry; },
+    gachaReveal: gachaReveal,
+    gachaSkip: gachaSkip,
+    gachaClose: gachaClose,
+    gachaTierOf: gachaTierOf,
+    gachaState: function () { return { open: gachaShow.open, tier: gachaShow.tier, count: gachaShow.results.length }; },
     svgChar: svgChar,
     portrait: portrait,
     p7: p7,

@@ -228,7 +228,7 @@
     diff: 'normal', note: 'melody', play: 'solo', rival: 1,
     bpmTune: 0, offset: 0, speed: 1.0, volume: 0.8,
     sfx: 0.85, dim: 0.18, noteSize: 1, laneGuide: true,
-    items: false
+    particles: true, voice: true, items: false
   };
 
   /* The three save blobs live on the player's account (server), handed in by
@@ -236,9 +236,9 @@
      device-local keys fall back to localStorage, namespaced by account. */
   const BOOT = window.__RHYTHM_BOOT_DATA__ || {};
   function lsGet(key, fallback) {
-    if (key === LS_SET) return BOOT.settings || fallback;
-    if (key === LS_BEST) return BOOT.best || fallback;
-    if (key === LS_PROG) return BOOT.progress || fallback;
+    if (key === LS_SET && BOOT.settings) return BOOT.settings;
+    if (key === LS_BEST && BOOT.best) return BOOT.best;
+    if (key === LS_PROG && BOOT.progress) return BOOT.progress;
     try {
       const raw = window.localStorage.getItem((window.__RHYTHM_UID__ || 'anon') + '|' + key);
       if (!raw) return fallback;
@@ -295,14 +295,24 @@
     if (typeof s.dim === 'number') settings.dim = clamp(s.dim, 0, 0.8);
     if (typeof s.noteSize === 'number') settings.noteSize = clamp(s.noteSize, 0.7, 1.4);
     if (typeof s.laneGuide === 'boolean') settings.laneGuide = s.laneGuide;
+    if (typeof s.particles === 'boolean') settings.particles = s.particles;
+    if (typeof s.voice === 'boolean') settings.voice = s.voice;
   })();
   function saveSettings() {
-    lsSet(LS_SET, {
+    const payload = {
       diff: settings.diff, note: settings.note, play: settings.play, rival: settings.rival,
       bpmTune: settings.bpmTune, offset: settings.offset, speed: settings.speed, volume: settings.volume,
       sfx: settings.sfx, dim: settings.dim, noteSize: settings.noteSize, laneGuide: settings.laneGuide,
-      items: !!settings.items
-    });
+      items: !!settings.items, particles: settings.particles !== false, voice: settings.voice !== false
+    };
+    lsSet(LS_SET, payload);
+    /* v7.8: the two new toggles also live in localStorage so they survive an
+       offline APK restart even when the account sync is unreachable */
+    try {
+      const raw = JSON.stringify(payload);
+      window.localStorage.setItem((window.__RHYTHM_UID__ || 'anon') + '|' + LS_SET, raw);
+      window.localStorage.setItem(LS_SET, raw);
+    } catch (e) {}
   }
   const recKey = (song, note, diff) => song.id + '|' + note + '|' + diff;
   function getRecord(song, note, diff) { return bestAll[recKey(song, note, diff)] || null; }
@@ -487,6 +497,18 @@
       mt.className = 'mp3tag';
       mt.textContent = song.custom ? '내 노래' : song.practice ? '연습곡' : '원곡';
       h3.appendChild(mt);
+      if (window.__v7 && window.__v7.recoChips) {
+        const reco = document.createElement('div');
+        reco.className = 'v78-reco';
+        reco.innerHTML = window.__v7.recoChips(song);
+        reco.addEventListener('click', (e) => {
+          const b = e.target.closest && e.target.closest('[data-reco]');
+          if (!b) return;
+          e.preventDefault(); e.stopPropagation();
+          window.__v7.equipRecommended(b.dataset.reco, song);
+        });
+        card.querySelector('.meta').appendChild(reco);
+      }
       card.addEventListener('click', () => { onPickSong(song); });
       card.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPickSong(song); }
@@ -606,6 +628,13 @@
       guide.textContent = on ? '켜짐' : '꺼짐';
       guide.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
+    [['btnParticles', settings.particles !== false], ['btnVoice', settings.voice !== false]].forEach(([id, on]) => {
+      const b = $('#' + id);
+      if (!b) return;
+      b.classList.toggle('on', on);
+      b.textContent = on ? '켜짐' : '꺼짐';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     const skName = $('#setSkinName');
     if (skName) {
       const ns = noteSkinById(progress.noteSkinEq);
@@ -705,10 +734,23 @@
       saveSettings(); syncSettingsUI();
       toast(settings.laneGuide ? '레인 가이드 켜짐' : '레인 가이드 꺼짐');
     });
+    on('btnParticles', () => {
+      settings.particles = settings.particles === false;
+      if (!settings.particles) G.particles.length = 0;
+      saveSettings(); syncSettingsUI();
+      toast(settings.particles ? '노트 파티클 이펙트 켜짐' : '노트 파티클 이펙트 꺼짐');
+    });
+    on('btnVoice', () => {
+      settings.voice = settings.voice === false;
+      saveSettings(); syncSettingsUI();
+      if (window.__v7 && window.__v7.stopVoice) window.__v7.stopVoice();
+      toast(settings.voice ? '캐릭터 목소리 켜짐' : '캐릭터 목소리 꺼짐');
+    });
     on('btnSettingsReset', () => {
       settings.speed = 1; settings.offset = 0; settings.bpmTune = 0;
       settings.volume = 0.8; settings.sfx = 0.85; settings.dim = 0.18;
       settings.noteSize = 1; settings.laneGuide = true;
+      settings.particles = true; settings.voice = true;
       saveSettings(); syncSettingsUI(); setVolume(settings.volume);
       toast('게임 설정을 기본값으로 되돌렸어요');
     });
@@ -1482,6 +1524,7 @@
   }
 
   function burst(lane, jr) {
+    if (settings.particles === false) return;
     const lc = laneColors();
     const cx = laneW * (lane + 0.5);
     const n = jr === 'perfect' ? 10 : jr === 'great' ? 7 : 5;
@@ -3596,7 +3639,7 @@
       game: G, songs: SONGS, settings: settings, start: startGame, finish: finish,
       quit: quitGame,
       now: songTime, pause: pauseGame, resume: resumeGame, accuracy: accuracy,
-      makeChart: makeChart, sound: Sound, mp3: Mp3, judge: JUDGE, setSpeed: setSpeed,
+      makeChart: makeChart, sound: Sound, mp3: Mp3, judge: JUDGE, setSpeed: setSpeed, burst: burst,
       speedStr: speedStr, chartData: CHART_DATA, holdGeom: holdGeom,
       diffs: DIFFS, diffOrder: DIFF_ORDER, noteModes: NOTE_MODES, playModes: PLAY_MODES,
       bosses: BOSSES, items: ITEMS, effects: EFFECTS, quests: QUESTS,
