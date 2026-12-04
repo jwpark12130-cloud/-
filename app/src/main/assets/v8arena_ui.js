@@ -438,7 +438,7 @@
       (wo.owned ? '<button class="own">해금</button>' : '<button data-buy="wonderful" data-id="wonder">' + fmt(wo.cost) + '💎</button>') + '</div>',
       lv >= 11 ? (wo.owned ? '사용 가능' : '미구매') : '🔒 Lv.11');
 
-    html += '<p class="tiny" style="text-align:center;margin:10px 0 4px;color:#8e97b8">보석은 아레나 승리(+30) · 레벨업(+40) · 기존 리듬 보상으로 모아요.</p>';
+    html += '<p class="tiny" style="text-align:center;margin:10px 0 4px;color:#8e97b8">보석은 아레나 승리(+30) · 리듬 보상 · 기념일 미션으로 모아요 · 레벨업에 100~900💎가 들어요.</p>';
     el.innerHTML = html;
 
     $$('#arTabGrow [data-lvup]').forEach(function (b) {
