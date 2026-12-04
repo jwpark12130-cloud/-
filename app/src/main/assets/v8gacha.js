@@ -43,7 +43,7 @@
       try { return V.portrait(item.char, { w: 76, variant: item.kind === 'skin' ? 'hanbok' : 'uniform' }); } catch (e) {}
     }
     if (item.shape) {
-      return '<canvas width="120" height="62" data-shape="' + esc(item.shape) + '" data-c1="' + esc(item.c1 || '#889') + '" data-c2="' + esc(item.c2 || '#556') + '"></canvas>';
+      return '<span class="v8go-gem shape-' + esc(item.shape) + '" style="--k1:' + esc(item.c1 || '#889') + ';--k2:' + esc(item.c2 || '#556') + '"><i></i></span>';
     }
     return '<span class="v8go-emoji">' + (r.tab === 'char' ? '🎴' : r.tab === 'skin' ? '👗' : r.tab === 'holiday' ? '🎁' : '🎨') + '</span>';
   }

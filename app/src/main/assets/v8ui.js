@@ -572,7 +572,7 @@
         var locked = !V8().waves.unlocked(w.n);
         return '<div class="v8wave' + (live ? ' live' : locked ? ' locked' : '') + '">' +
           '<div class="v8wave-top"><b>웨이브 ' + w.n + '</b><span>' + (live ? '진행 중' : locked ? 'D-' + Math.max(0, Math.ceil((new Date(w.start) - new Date()) / 86400000)) : '해금') + '</span></div>' +
-          '<small>' + w.start + ' ~ ' + w.end + ' · ' + w.chars.length + '명' + (w.n === 1 ? ' (오리지널)' : '') + '</small>' +
+          '<small>' + w.start + ' ~ ' + w.end + ' · ' + (w.n === 1 ? 10 : w.chars.length) + '명' + (w.n === 1 ? ' (오리지널)' : '') + '</small>' +
           '<p>' + esc(roster) + '</p>' +
           (locked && V8().isAdmin() ? '<button type="button" data-unlock="' + w.n + '">Uvimun 미리보기 해금</button>' : '') +
           '</div>';

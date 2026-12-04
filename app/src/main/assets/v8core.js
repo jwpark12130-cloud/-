@@ -239,7 +239,12 @@
   }
   function allV8Characters() {
     var out = [];
-    SEASONS.forEach(function (s) { out.push(seasonCharFor(s.idx)); });
+    SEASONS.forEach(function (s) {
+      var c = seasonCharFor(s.idx);
+      var copy = {}; Object.keys(c).forEach(function (k) { copy[k] = c[k]; });
+      copy.id = 'season_' + s.id;
+      out.push(copy);
+    });
     WAVES.forEach(function (w) {
       if (w.n === 1) return;
       w.chars.forEach(function (c) { out.push(c); });
