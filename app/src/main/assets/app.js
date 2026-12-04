@@ -281,6 +281,9 @@
     if (s.diff === 'hard') settings.diff = 'difficult';
     if (NOTE_MODES[s.note]) settings.note = s.note;
     if (PLAY_MODES[s.play]) settings.play = s.play;
+    /* v7.4: the bulky 아이템전 mode button became the ⚡아이템 pill, so a
+       saved 'item' mode becomes "솔로 + 아이템 ON" instead of lighting no chip */
+    if (settings.play === 'item') { settings.play = 'solo'; settings.items = true; }
     if (typeof s.items === 'boolean') settings.items = s.items;
     if (settings.play === 'item') settings.items = true;
     if (typeof s.rival === 'number') settings.rival = clamp(s.rival | 0, 0, 3);

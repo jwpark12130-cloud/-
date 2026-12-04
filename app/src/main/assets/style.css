@@ -1484,9 +1484,11 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 
 /* ===================== v7.4 · themes ===================== */
 #v7ThemeBg{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;
-  opacity:.62;transition:opacity .45s ease}
+  opacity:.48;transition:opacity .45s ease}
+#v7ThemeBg::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(4,6,14,.18),rgba(4,6,14,.52))}
 #v7ThemeBg canvas{display:block;width:100%;height:100%}
-.v7-themed #v7ThemeBg{opacity:.78}
+.v7-themed #v7ThemeBg{opacity:.62}
 .v7-themed .screen{background:transparent}
 .v7themegrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:4px 0 12px}
 @media(min-width:560px){.v7themegrid{grid-template-columns:repeat(4,1fr)}}
