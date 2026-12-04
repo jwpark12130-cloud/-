@@ -1391,22 +1391,24 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 /* ===================== v7.4 · anime character art ===================== */
 .v7-pose-wrap{position:relative;display:inline-block;width:100%;aspect-ratio:1/1;flex:0 0 auto;
   transform-origin:50% 92%;will-change:transform;--k1:#7c8cff;--k2:#9bb0ff}
-.v7-art-halo{position:absolute;inset:6%;border-radius:50%;pointer-events:none;
+.v7-pose-wrap>.v7-art-halo{position:absolute;inset:6%;border-radius:50%;pointer-events:none;
   background:radial-gradient(52% 48% at 50% 30%,color-mix(in srgb,var(--k1) 46%,transparent),transparent 74%);
   opacity:.5;filter:blur(3px)}
 .v7-art-crop{position:absolute;inset:0;display:block}
 .v7-char-art{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 50%;
   filter:drop-shadow(0 8px 14px rgba(0,0,0,.42));transform-origin:50% 18%;-webkit-user-drag:none}
-.v7-art-glow{position:absolute;left:50%;top:30%;width:36%;aspect-ratio:1/1;transform:translate(-50%,-50%);
+.v7-pose-wrap>.v7-art-glow{position:absolute;left:50%;top:30%;width:36%;aspect-ratio:1/1;transform:translate(-50%,-50%);
   border-radius:50%;pointer-events:none;background:radial-gradient(circle,var(--k2),transparent 66%);
   opacity:0;mix-blend-mode:screen}
-.v7-pose-wrap.awake .v7-art-glow{animation:v7MicGlow 1.9s ease-in-out infinite}
+.v7-pose-wrap.awake>.v7-art-glow{animation:v7MicGlow 1.9s ease-in-out infinite}
 @keyframes v7MicGlow{0%,100%{opacity:.16;transform:translate(-50%,-50%) scale(.82)}
   50%{opacity:.46;transform:translate(-50%,-50%) scale(1.2)}}
-.v7-art-badge{position:absolute;right:4%;top:4%;width:19%;aspect-ratio:1/1;display:grid;place-items:center;
-  border-radius:50%;font-style:normal;font-size:8px;font-weight:900;color:#2a1a00;
-  background:linear-gradient(140deg,#ffe066,#ffb400);box-shadow:0 0 10px rgba(255,209,102,.7)}
-.v7-art-tag{position:absolute;left:4%;bottom:5%;font-style:normal;font-size:7px;font-weight:900;
+.v7-pose-wrap>.v7-art-badge{position:absolute;right:4%;top:4%;width:19%;aspect-ratio:1/1;display:grid;place-items:center;
+  border-radius:50%;font-style:normal;font-size:9px;line-height:1;font-weight:900;color:#2a1a00;
+  background:linear-gradient(140deg,#fff3b0,#ffb400);
+  box-shadow:0 0 10px rgba(255,209,102,.8),inset 0 0 0 1px rgba(255,255,255,.65);
+  text-shadow:0 1px 0 rgba(255,255,255,.5)}
+.v7-pose-wrap>.v7-art-tag{position:absolute;left:4%;bottom:5%;font-style:normal;font-size:7px;font-weight:900;
   letter-spacing:.2px;color:#2a1a00;background:linear-gradient(120deg,#ffe066,#ff9ec4);
   border-radius:7px;padding:1px 5px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .v7-pose-wrap.var-hanbok .v7-char-art{filter:drop-shadow(0 0 10px rgba(255,224,102,.55)) drop-shadow(0 8px 14px rgba(0,0,0,.4))}
