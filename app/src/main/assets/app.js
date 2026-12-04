@@ -1276,7 +1276,24 @@
   /* ------------------------------ canvas -------------------------------- */
   const cv = document.getElementById('cv');
   const ctx2d = cv ? cv.getContext('2d') : null;
-  let W = 0, H = 0, DPR = 1, laneW = 0, receptorY = 0, padH = 100;
+  let W = 0, H = 0, DPR = 1, laneW = 0, receptorY = 0, padH = 100, padLift = 0;
+
+  /* the phone's bottom safe area (home indicator / gesture pill), read once */
+  let _safeBottom = null;
+  function safeBottom() {
+    if (_safeBottom != null) return _safeBottom;
+    let v = 0;
+    try {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);' +
+        'pointer-events:none;opacity:0;visibility:hidden';
+      document.body.appendChild(probe);
+      v = probe.getBoundingClientRect().height || 0;
+      probe.remove();
+    } catch (e) { v = 0; }
+    _safeBottom = Math.max(0, Math.min(60, Math.round(v)));
+    return _safeBottom;
+  }
 
   function layout() {
     const stage = document.getElementById('stage');
@@ -1291,15 +1308,28 @@
     cv.style.height = H + 'px';
     ctx2d.setTransform(DPR, 0, 0, DPR, 0, 0);
     padH = clamp(H * 0.17, 88, 142);
+    /* v7.7: the pad row is lifted off the bottom edge so thumbs sit above the
+       system navigation bar / gesture pill instead of on it.  receptorY (the
+       judgement line) moves up with it — notes still land on the pad centres. */
+    padLift = Math.round(clamp(H * 0.055, 30, 54) + safeBottom());
     const pads = document.getElementById('pads');
-    if (pads) pads.style.height = padH + 'px';
+    if (pads) {
+      pads.style.height = padH + 'px';
+      pads.style.setProperty('--padH', padH + 'px');
+      pads.style.setProperty('--padLift', padLift + 'px');
+    }
+    const root = document.documentElement;
+    if (root) {
+      root.style.setProperty('--padH', padH + 'px');
+      root.style.setProperty('--padLift', padLift + 'px');
+    }
     const bar = document.getElementById('itemBar');
-    if (bar) bar.style.setProperty('--padH', padH + 'px');
+    if (bar) bar.style.setProperty('--padH', (padH + padLift) + 'px');
     /* v7.5 touch fix: the judgement line sits at the middle of the pad row, so
        the note lands exactly where the thumb rests. It used to sit one pad-height
        above the pads — a tap at the pad letters was ~70px (≈0.19s at 1x) late and
        read as a broken touch. */
-    receptorY = H - padH * 0.5;
+    receptorY = H - padLift - padH * 0.5;
     laneW = W / 4;
     paintPadShapes();
   }

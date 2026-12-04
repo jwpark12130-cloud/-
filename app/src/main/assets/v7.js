@@ -2527,10 +2527,12 @@
   }
 
   /* =====================================================================
-     v7.5 · centre-stage character
-     The player's character stands in the middle of the stage, behind the
-     notes canvas: a 4/4 idle groove with a spinning mic, plus one of four
-     hit motions (lane 0–3).  pointer-events:none — it never eats a tap.
+     v7.7 · centre-stage character — sprite rig on its own canvas
+     The exact anime illustration (chars/<id>.webp) is sliced into six
+     feathered regions and re-assembled on a dedicated Canvas2D every frame
+     (rig.js): 4/4 groove from the song clock, four hit poses, 3D shading,
+     floor shadow and a glowing mic.  Still pointer-events:none, still behind
+     #cv, so taps and notes are untouched.
      ===================================================================== */
   var ccHitTimer = 0, ccLastLane = -1;
   function centerChar() {
@@ -2541,6 +2543,10 @@
       el = document.createElement('div');
       el.id = 'v7CenterChar';
       el.setAttribute('aria-hidden', 'true');
+      el.innerHTML =
+        '<i class="v7-cc-glow" aria-hidden="true"></i>' +
+        '<canvas class="v7-cc-cv" aria-hidden="true"></canvas>' +
+        '<i class="v7-cc-ring" aria-hidden="true"></i>';
       stageEl.insertBefore(el, stageEl.firstChild);
     }
     return el;
@@ -2549,21 +2555,21 @@
     var me = equippedChar();
     var el = centerChar();
     if (!el) return;
-    if (!me) { el.classList.remove('on'); el.innerHTML = ''; el.removeAttribute('data-char'); return; }
-    if (el.getAttribute('data-char') !== me.id || !el.querySelector('.v7-cc-pose')) {
-      el.setAttribute('data-char', me.id);
-      el.innerHTML =
-        '<i class="v7-cc-glow" aria-hidden="true"></i>' +
-        charArt(me.id, { variant: variantOf(), awake: isAwake(me.id), cls: 'v7-cc-pose' }) +
-        '<i class="v7-cc-ring" aria-hidden="true"></i>' +
-        '<i class="v7-cc-mic" aria-hidden="true"><b></b></i>';
-      el.style.setProperty('--cc1', me.c1);
-      el.style.setProperty('--cc2', me.c2);
+    if (!me) {
+      el.classList.remove('on');
+      el.removeAttribute('data-char');
+      try { if (window.__V7Rig) window.__V7Rig.unmount(); } catch (e) {}
+      return;
     }
-    var pose = el.querySelector('.v7-pose-wrap');
-    if (pose) {
-      POSE_HITS.forEach(function (k) { pose.classList.remove(k); });
-      idleGroove(pose, song && song.bpm);
+    var cv = el.querySelector('canvas.v7-cc-cv');
+    el.setAttribute('data-char', me.id);
+    el.style.setProperty('--cc1', me.c1);
+    el.style.setProperty('--cc2', me.c2);
+    if (window.__V7Rig && cv) {
+      try {
+        window.__V7Rig.mount(cv, { charId: me.id, variant: variantOf(),
+          awake: isAwake(me.id), bpm: (song && song.bpm) || 120 });
+      } catch (e) {}
     }
     el.classList.remove('hit-0', 'hit-1', 'hit-2', 'hit-3');
     el.classList.add('on');
@@ -2572,34 +2578,25 @@
     var el = document.getElementById('v7CenterChar');
     clearTimeout(ccHitTimer);
     if (el) el.classList.remove('on', 'hit-0', 'hit-1', 'hit-2', 'hit-3');
+    try { if (window.__V7Rig) window.__V7Rig.unmount(); } catch (e) {}
   }
   function centerHit(lane) {
     var el = document.getElementById('v7CenterChar');
     if (!el || !el.classList.contains('on')) return;
     var i = ((lane == null ? 0 : lane) | 0) % 4;
-    var pose = el.querySelector('.v7-pose-wrap');
-    if (!pose) return;
-    var cls = POSE_HITS[i];
-    var flash = 'hit-' + i;
     var lc = null;
-    try { lc = laneColors(); } catch (e) {}
+    try {
+      lc = (window.__rhythm && window.__rhythm.laneColors) ? window.__rhythm.laneColors() : null;
+    } catch (e) {}
     el.style.setProperty('--cc-hit', (lc && lc[i]) || '#9bb0ff');
-    /* only restart the animation when the pose actually changes: at 4-lane
-       bursts this keeps the forced reflow count down to a minimum */
-    if (!pose.classList.contains(cls)) {
-      POSE_HITS.forEach(function (k) { if (k !== cls) pose.classList.remove(k); });
-      pose.classList.remove(cls);
-      void pose.offsetWidth;
-      pose.classList.add(cls);
-    }
-    if (!el.classList.contains(flash)) {
+    try { if (window.__V7Rig) window.__V7Rig.hit(i); } catch (e) {}
+    if (!el.classList.contains('hit-' + i)) {
       el.classList.remove('hit-0', 'hit-1', 'hit-2', 'hit-3');
-      el.classList.add(flash);
+      el.classList.add('hit-' + i);
     }
     clearTimeout(ccHitTimer);
     ccHitTimer = setTimeout(function () {
-      pose.classList.remove(cls);
-      el.classList.remove(flash);
+      el.classList.remove('hit-0', 'hit-1', 'hit-2', 'hit-3');
     }, 460);
     ccLastLane = i;
   }
@@ -3722,6 +3719,7 @@
     enhanceIntro();
     bindRedeem();
     watchHome();
+    syncPartyLink();
     var gs = document.getElementById('scrGame');
     if (gs && window.MutationObserver) {
       new MutationObserver(function () {
@@ -3787,7 +3785,7 @@
   var PARTY = {
     scheme: 'umswitch://partyhub',
     pkg: 'com.ubimuhwan.partyhub',
-    miniAppId: '',                 /* filled in once U.M Party 100 is a mini-app */
+    miniAppId: 'c94e3ac0-c3b8-449e-a968-fb433b5ba77c',   /* 🎮 U.M Party 100 (mini-app) */
     releases: 'https://github.com/jwpark12130-cloud/Uvimmuwan-beat/releases/latest'
   };
   function partySwitch(ev) {
@@ -3802,12 +3800,26 @@
       } catch (e) {}
       return true;
     }
+    /* In the app the <a> already points at the party mini-app
+       (pickle://mini-app?id=...), so the tap is left alone.  Without the id the
+       link can only explain where it opens. */
+    if (PARTY.miniAppId) return true;
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-    /* Once U.M Party 100 exists as a mini-app, give this <a> its
-       pickle://mini-app?id=... address in the HTML (a script-made jump does not
-       open anything on a mini-app screen) and drop this hint. */
     toast('🎮 U.M Party 100은 유뷤무환 리듬 앱(APK)에서 열 수 있어요', 3400);
     return false;
+  }
+  function syncPartyLink() {
+    var a = document.getElementById('linkParty');
+    if (!a) return;
+    if (window.__UVM_APK) {
+      var apkHref = a.getAttribute('data-apk-href') || PARTY.scheme;
+      if (a.getAttribute('href') !== apkHref) a.setAttribute('href', apkHref);
+      return;
+    }
+    var href = PARTY.miniAppId ? 'pickle://mini-app?id=' + PARTY.miniAppId : '';
+    if (href && a.getAttribute('href') !== href) a.setAttribute('href', href);
+    var note = a.querySelector('i');
+    if (note) note.textContent = '파티 게임 · 바로가기 ↗';
   }
   document.addEventListener('click', function (ev) {
     var t = ev.target;
@@ -3815,7 +3827,7 @@
   }, true);
 
   window.__v7 = {
-    version: '7.6',
+    version: '7.7',
     party: PARTY,
     characters: CHARACTERS,
     charByStage: charByStage,
