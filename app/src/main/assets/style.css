@@ -1760,6 +1760,16 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 .v7soon-row b{font-size:10.5px}
 .v7soon-row span{font-size:9.5px;font-weight:900;color:#ffe9a8;text-align:right}
 .v7soon-row small{grid-column:1/-1;font-size:8.5px;color:#8f9ac0}
+/* v8.3 · 기념일 달력 */
+.v7cal{max-height:238px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}
+.v7cal-row,.v7soon-row.now{border-color:rgba(255,224,102,.34)}
+.v7soon-row.now{background:linear-gradient(150deg,rgba(255,224,102,.14),rgba(124,140,255,.08));
+  box-shadow:0 0 0 1px rgba(255,224,102,.18) inset}
+.v7soon-row.dday{border-color:rgba(255,93,158,.55);
+  background:linear-gradient(150deg,rgba(255,93,158,.2),rgba(255,209,102,.1))}
+.v7soon-row b{display:flex;align-items:center;gap:4px}
+.v7cal-lunar{font-style:normal;font-size:7.5px;font-weight:900;letter-spacing:.4px;
+  padding:1px 4px;border-radius:5px;background:rgba(124,140,255,.24);color:#cfd8ff}
 .v7lim{margin:2px 0 9px;padding:10px 11px;border-radius:13px;border:1px dashed rgba(150,170,255,.3);
   background:rgba(124,140,255,.07)}
 .v7lim.on{border-style:solid;border-color:rgba(255,224,102,.5);

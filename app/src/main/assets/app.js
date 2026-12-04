@@ -67,12 +67,11 @@
   };
   const DIFF_ORDER = ['easy', 'normal', 'difficult', 'crazy'];
 
-  /* v8.1 — difficulty default note speed.
-     EASY 1x · NORMAL 2x · DIFFICULT 3x · CRAZY 5x.  While settings.speedAuto
-     is on (the default) the speed follows the chosen difficulty and an old
-     saved 1.0x never wins over NORMAL/DIFFICULT/CRAZY.  Tapping −/＋ or the
-     slider marks the speed custom, and only then is it kept as-is. */
-  const DIFF_BASE_SPEED = { easy: 1, normal: 2, difficult: 3, crazy: 5 };
+  /* v8.3 — the player's note speed is the only note speed.
+     Picking a difficulty no longer overwrites it: EASY/NORMAL/DIFFICULT/CRAZY
+     change the chart only.  The −/＋ buttons, the slider and the 0.6x–10.0x
+     setting stay exactly where the player left them, on every start. */
+  const DIFF_BASE_SPEED = { easy: 1, normal: 2, difficult: 3, crazy: 5 }; /* legacy reference only */
   function baseSpeedOf(diff) { return DIFF_BASE_SPEED[diff] || 1; }
 
   const NOTE_MODES = {
@@ -203,7 +202,18 @@
     { id: 'lg_chip',    name: '8비트 왕관',    rarity: 'legend',   genre: 'chip',    shape: 'crown',  c1: '#ffd166', c2: '#7cff6b', glow: 24, desc: '전설 · 왕관 노트' },
     { id: 'lg_plasma',  name: '플라즈마 코어', rarity: 'legend',   genre: 'electro', shape: 'plasma', c1: '#7c8cff', c2: '#00ffb3', glow: 38, desc: '전설 · 회전 플라즈마' }
   ];
-  function noteSkinById(id) { return NOTE_SKINS.filter((s) => s.id === id)[0] || null; }
+  function noteSkinById(id) { return NOTE_SKINS.filter((s) => s.id === id)[0] || holidayNoteSkin(id); }
+  /* v8.3 — 기념일 한정 노트 스킨(hday_note_<기념일>)을 실제 노트 모양으로 그립니다 */
+  function holidayNoteSkin(id) {
+    const m = /^hday_note_(.+)$/.exec(id || '');
+    if (!m) return null;
+    const hs = (window.__v7 && window.__v7.holidays) || [];
+    const h = hs.filter((x) => x.id === m[1])[0];
+    if (!h) return null;
+    return { id: id, name: h.emoji + ' ' + h.name + ' 한정 노트', rarity: 'legend', genre: '*',
+      shape: h.shape || 'pill', c1: h.c1, c2: h.c2, glow: 30,
+      desc: h.name + ' 기념일 한정 노트 스킨' };
+  }
 
   const RIVAL_NAMES = ['네온', '루미', '체리', '제로', '아리', '카이', '유리'];
   const RIVAL_SKILL = [0.78, 0.87, 0.93, 0.97];
@@ -234,7 +244,7 @@
 
   const settings = {
     diff: 'normal', note: 'melody', play: 'solo', rival: 1,
-    bpmTune: 0, offset: 0, speed: 1.0, speedAuto: true, volume: 0.8,
+    bpmTune: 0, offset: 0, speed: 1.0, speedAuto: false, volume: 0.8,
     sfx: 0.85, dim: 0.18, noteSize: 1, laneGuide: true,
     particles: true, voice: true, items: false
   };
@@ -305,16 +315,14 @@
     if (typeof s.laneGuide === 'boolean') settings.laneGuide = s.laneGuide;
     if (typeof s.particles === 'boolean') settings.particles = s.particles;
     if (typeof s.voice === 'boolean') settings.voice = s.voice;
-    /* v8.1: an older blob (no speedAuto) follows the difficulty again, so a
-       saved 1.0x can no longer override NORMAL 2x / DIFFICULT 3x / CRAZY 5x */
-    if (typeof s.speedAuto === 'boolean') settings.speedAuto = s.speedAuto;
-    if (settings.speedAuto) settings.speed = baseSpeedOf(settings.diff);
+    /* v8.3: 난이도는 노트 속도를 덮어쓰지 않아요 — 내가 정한 배속 그대로 */
+    settings.speedAuto = false;
   })();
   function saveSettings() {
     const payload = {
       diff: settings.diff, note: settings.note, play: settings.play, rival: settings.rival,
       bpmTune: settings.bpmTune, offset: settings.offset, speed: settings.speed, volume: settings.volume,
-      speedAuto: settings.speedAuto !== false,
+      speedAuto: false,
       sfx: settings.sfx, dim: settings.dim, noteSize: settings.noteSize, laneGuide: settings.laneGuide,
       items: !!settings.items, particles: settings.particles !== false, voice: settings.voice !== false
     };
@@ -660,13 +668,11 @@
     syncTopBar();
   }
 
-  /* v8.1: picking a difficulty immediately puts its default note speed on the
-     HUD badge and the slider (1.0 / 2.0 / 3.0 / 5.0). */
+  /* v8.3: 난이도를 골라도 노트 속도는 그대로 — 난이도는 채보만 바꿉니다. */
   function applyDiffSpeed(diff) {
     const d = DIFF_ORDER.indexOf(diff) >= 0 ? diff : settings.diff;
     settings.diff = d;
-    settings.speed = baseSpeedOf(d);
-    settings.speedAuto = true;
+    settings.speedAuto = false;
     saveSettings();
     syncSpeedUI();
     syncSettingsUI();
@@ -1066,9 +1072,13 @@
     },
     setVolume(v) { this.gain = v; if (this.master) this.master.gain.value = v; },
     play(song, bpm, fromSec) {
+      /* v8.3 — 기념일 피아노 곡: song.melody 를 그대로 WebAudio 피아노로 연주한다
+         (오디오 파일 없이 실제 소리가 나고, 같은 이벤트로 만든 채보와 정확히 맞음) */
+      if (song && song.melody && song.melody.length) return this.playPiano(song, bpm, fromSec);
       const ctx = this.ensure();
       if (!ctx) return false;
       this.stop();
+      this.pianoMode = false;
       this.song = song; this.bpm = bpm;
       this.style = STYLES[song.style] || STYLES.prism;
       this.stepDur = (60 / bpm) / 4;
@@ -1081,7 +1091,78 @@
       this.tick();
       return true;
     },
-    stop() { this.playing = false; if (this.timer) { clearInterval(this.timer); this.timer = 0; } },
+    stop() { this.playing = false; this.pianoMode = false; if (this.timer) { clearInterval(this.timer); this.timer = 0; } },
+    /* ---------------- v8.3 · 기념일 피아노 연주 엔진 -------------------- */
+    piano(midi, t, dur, vel) {
+      const ctx = this.ctx;
+      if (!ctx || !this.master) return;
+      const f = 440 * Math.pow(2, ((midi || 60) - 69) / 12);
+      if (!isFinite(f) || f < 20 || f > 12000) return;
+      const t0 = Math.max(t, ctx.currentTime + 0.001);
+      const d = Math.max(0.12, Math.min(3.4, dur || 0.4));
+      const amp = 0.15 * (vel == null ? 0.7 : vel);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(amp, t0 + 0.007);
+      g.gain.exponentialRampToValueAtTime(0.0006, t0 + d);
+      const parts = [[1, 1], [2, 0.30], [3, 0.12], [4.02, 0.05]];
+      for (let i = 0; i < parts.length; i++) {
+        const o = ctx.createOscillator(), pg = ctx.createGain();
+        o.type = i === 0 ? 'triangle' : 'sine';
+        o.frequency.value = f * parts[i][0];
+        pg.gain.value = parts[i][1];
+        o.connect(pg); pg.connect(g);
+        o.start(t0); o.stop(t0 + d + 0.06);
+      }
+      g.connect(this.master);
+    },
+    playPiano(song, bpm, fromSec) {
+      const ctx = this.ensure();
+      if (!ctx) return false;
+      this.stop();
+      this.song = song; this.bpm = bpm || song.bpm || 120; this.pianoMode = true;
+      const from = Math.max(0, fromSec || 0);
+      this.startAt = ctx.currentTime + 0.10 - from;
+      this.mel = song.melody || [];
+      this.chords2 = song.chords || [];
+      this.melIdx = 0;
+      while (this.melIdx < this.mel.length && this.mel[this.melIdx][0] < from - 0.05) this.melIdx++;
+      this.chIdx = 0;
+      while (this.chIdx < this.chords2.length && this.chords2[this.chIdx][0] < from - 0.05) this.chIdx++;
+      this.scheduled = 0;
+      this.playing = true;
+      this.timer = setInterval(() => this.pianoTick(), 25);
+      this.pianoTick();
+      return true;
+    },
+    pianoTick() {
+      if (!this.playing || !this.ctx || !this.pianoMode) return;
+      const ahead = this.ctx.currentTime + 0.30;
+      const beat = 60 / (this.bpm || 120);
+      let guard = 0;
+      while (this.melIdx < this.mel.length && this.startAt + this.mel[this.melIdx][0] < ahead && guard++ < 240) {
+        const n = this.mel[this.melIdx++];
+        this.piano(n[1], this.startAt + n[0], n[2], n[3]);
+        this.scheduled++;
+      }
+      guard = 0;
+      while (this.chIdx < this.chords2.length && this.startAt + this.chords2[this.chIdx][0] < ahead && guard++ < 32) {
+        const c = this.chords2[this.chIdx++];
+        const t0 = this.startAt + c[0];
+        const tones = c[1] || [];
+        const dur = c[2] || beat * 4;
+        if (!tones.length) continue;
+        /* 왼손: 근음 베이스 + 부드러운 화음 */
+        this.piano(tones[0] - 24, t0, Math.min(dur, 2.4), 0.5);
+        for (let i = 1; i < tones.length; i++) this.piano(tones[i] - 12, t0, dur * 0.96, 0.20);
+        /* 아르페지오: 8분음표로 화음을 굴린다 */
+        const n8 = Math.max(4, Math.min(16, Math.round(dur / (beat / 2))));
+        for (let i = 0; i < n8; i++) {
+          const tone = tones[i % tones.length] + (i >= tones.length ? 12 : 0);
+          this.piano(tone, t0 + i * (beat / 2), beat * 0.85, 0.13);
+        }
+      }
+    },
     tick() {
       if (!this.playing || !this.ctx) return;
       const ahead = this.ctx.currentTime + 0.18;
@@ -1878,13 +1959,8 @@
     G.particles = [];
     G.rings = [];
     G.effects = [];
-    /* v8.1: a start always respects the difficulty's default speed unless the
-       player has moved the speed control themselves */
-    if (settings.speedAuto !== false) {
-      if (DIFF_ORDER.indexOf(diffKey) >= 0 && settings.diff !== diffKey) settings.diff = diffKey;
-      settings.speed = baseSpeedOf(diffKey);
-      syncSpeedUI();
-    }
+    /* v8.3: a start keeps the player's own note speed exactly as set */
+    if (DIFF_ORDER.indexOf(diffKey) >= 0 && settings.diff !== diffKey) settings.diff = diffKey;
     G.renderSpeed = settings.speed;
     G.holdActive = [null, null, null, null];
     G.pressed = [0, 0, 0, 0];

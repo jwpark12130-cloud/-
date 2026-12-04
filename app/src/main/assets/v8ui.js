@@ -51,7 +51,7 @@
     if (!home || $('#v8HomeSect')) return;
     var sect = document.createElement('div');
     sect.id = 'v8HomeSect';
-    sect.innerHTML = '<div class="sect">v8.2 · 아레나 · 시즌 · 타워 · 음악 <b id="v8HomeSeasonTag">SEASON</b></div>' +
+    sect.innerHTML = '<div class="sect">v8.3 · 아레나 · 시즌 · 타워 · 음악 <b id="v8HomeSeasonTag">SEASON</b></div>' +
       '<div class="tiles">' +
         tile('btnV8Season', '🏅', '시즌 패스', 'Lv.1–100') +
         tile('btnV8Tower', '👑', '보스 타워', '150층 × 11') +
@@ -708,7 +708,7 @@
       var b = e.target.closest ? e.target.closest('#segDiff [data-diff], #segRoomDiff [data-diff]') : null;
       if (!b) return;
       var s = V8().speed.apply(b.dataset.diff);
-      V8().toast('노트 속도 ' + s.toFixed(1) + 'x · ' + b.textContent + ' 기본 속도');
+      V8().toast('난이도 ' + b.textContent + ' · 노트 속도는 ' + s.toFixed(1) + 'x 그대로예요');
     }, true);
     ['spdDown', 'spdUp', 'pcSpdDown', 'pcSpdUp'].forEach(function (id) {
       var el = document.getElementById(id);
@@ -720,13 +720,9 @@
     if (pcr) pcr.addEventListener('input', function () { V8().speed.markCustom(); }, true);
   }
   function speedChipRow() {
-    var row = $('#segDiff');
-    if (!row || $('#v8SpeedHint')) return;
-    var hint = document.createElement('div');
-    hint.id = 'v8SpeedHint';
-    hint.className = 'v8-speed-hint';
-    hint.innerHTML = '<span>기본 노트 속도</span><b data-sp="easy">EASY 1x</b><b data-sp="normal">NORMAL 2x</b><b data-sp="difficult">DIFFICULT 3x</b><b data-sp="crazy">CRAZY 5x</b>';
-    row.parentNode.insertBefore(hint, row.nextSibling);
+    /* v8.3: 난이도별 기본 속도 안내를 없앴습니다 — 속도는 내가 정한 값 그대로 적용돼요 */
+    var old = $('#v8SpeedHint');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
   }
 
   /* ======================================================================

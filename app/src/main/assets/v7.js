@@ -1717,50 +1717,136 @@
 
   /* ======================================================================
      v7.5 · 기간 한정 기념일 — holiday events + limited gacha
-     Each entry is active for ±3 days around its date.  Nothing is fetched:
+     v8.3 · 한국 기념일 · 국경일 · 계절 이벤트 전체 목록
+     신정·설날·발렌타인·삼일절·화이트데이·만우절·식목일·어린이날·어버이날·
+     스승의날·현충일·제헌절·광복절·추석·국군의날·개천절·한글날·할로윈·
+     빼빼로데이·크리스마스·연말 카운트다운까지 21개.  Nothing is fetched:
      the schedule is part of the build, so it works offline and in the APK.
+     Each entry is active for ±3 days around its date (lunar holidays ±4).
      ====================================================================== */
   var HOLIDAYS = [
-    { id: 'newyear', name: '새해', emoji: '🎍', md: [1, 1], gems: 400, c1: '#7c8cff', c2: '#4be1c0',
-      body: '새해를 여는 첫 리듬! 기간 한정 스킨과 보석을 받아가세요.' },
-    { id: 'valentine', name: '발렌타인데이', emoji: '💝', md: [2, 14], gems: 500, c1: '#ff5d9e', c2: '#ffd166',
-      body: '초콜릿보다 달콤한 하트 노트로 플레이해 보세요.' },
-    { id: 'whiteday', name: '화이트데이', emoji: '🍬', md: [3, 14], gems: 500, c1: '#7cf0d4', c2: '#fff3b0',
-      body: '사탕처럼 반짝이는 화이트데이 한정 노트 스킨.' },
-    { id: 'children', name: '어린이날', emoji: '🎈', md: [5, 5], gems: 500, c1: '#ffd166', c2: '#ff8a4c',
-      body: '누구나 어린이! 오늘만큼은 마음껏 리듬을 타요.' },
-    { id: 'halloween', name: '할로윈', emoji: '🎃', md: [10, 31], gems: 600, c1: '#ff8a4c', c2: '#a06bff',
-      body: '유령 노트가 떠다니는 할로윈 나이트 · 한정 스킨 해금!' },
-    { id: 'pepero', name: '빼빼로데이', emoji: '🍫', md: [11, 11], gems: 500, c1: '#c98a55', c2: '#ff5d9e',
-      body: '하나 둘 셋 넷 · 빼빼로처럼 길게 이어지는 콤보 도전!' },
-    { id: 'xmas', name: '크리스마스', emoji: '🎄', md: [12, 25], gems: 700, c1: '#ff3b5c', c2: '#4be1c0',
-      body: '산타 노트와 함께하는 크리스마스 · 한정 스킨과 보석 선물!' }
+    { id: 'newyear', name: '신정 새해', emoji: '🎍', md: [1, 1], gems: 400, c1: '#7c8cff', c2: '#4be1c0', shape: 'pill',
+      theme: '새해 첫 해돋이', body: '새해를 여는 첫 리듬! 기간 한정 스킨과 보석을 받아가세요.' },
+    { id: 'seollal', name: '설날', emoji: '🧧', lunar: 'newyear', win: 4, gems: 800, c1: '#e8493a', c2: '#ffd166', shape: 'orb',
+      theme: '세배 · 떡국 · 윷놀이', body: '음력 1월 1일 설날 · 세배하고 윷놀이 리듬으로 한 해를 열어요.' },
+    { id: 'valentine', name: '발렌타인데이', emoji: '💝', md: [2, 14], gems: 500, c1: '#ff5d9e', c2: '#ffd166', shape: 'heart',
+      theme: '초콜릿 · 하트 노트', body: '초콜릿보다 달콤한 하트 노트로 플레이해 보세요.' },
+    { id: 'samil', name: '삼일절', emoji: '🇰🇷', md: [3, 1], gems: 600, c1: '#2b57a5', c2: '#cd2e3a', shape: 'slim',
+      theme: '태극기 · 만세', body: '1919년 3월 1일 · 태극기 물결 노트로 대한독립 만세를 불러 보세요.' },
+    { id: 'whiteday', name: '화이트데이', emoji: '🍬', md: [3, 14], gems: 500, c1: '#7cf0d4', c2: '#fff3b0', shape: 'orb',
+      theme: '사탕 · 캔디 노트', body: '사탕처럼 반짝이는 화이트데이 한정 노트 스킨.' },
+    { id: 'aprilfool', name: '만우절', emoji: '🃏', md: [4, 1], gems: 400, c1: '#ffd166', c2: '#7c8cff', shape: 'pixel',
+      theme: '장난 · 글리치 노트', body: '4월 1일은 거짓말이 리듬이 되는 날 · 글리치 노트로 놀아 보세요.' },
+    { id: 'planting', name: '식목일', emoji: '🌱', md: [4, 5], gems: 400, c1: '#4be1c0', c2: '#7cff6b', shape: 'petal',
+      theme: '새싹 · 나무 심기', body: '4월 5일 식목일 · 새싹처럼 자라는 콤보를 심어 보세요.' },
+    { id: 'children', name: '어린이날', emoji: '🎈', md: [5, 5], gems: 500, c1: '#ffd166', c2: '#ff8a4c', shape: 'star',
+      theme: '풍선 · 동심', body: '누구나 어린이! 오늘만큼은 마음껏 리듬을 타요.' },
+    { id: 'parents', name: '어버이날', emoji: '💐', md: [5, 8], gems: 500, c1: '#ff8fb1', c2: '#ffd166', shape: 'petal',
+      theme: '카네이션 · 감사', body: '5월 8일 어버이날 · 카네이션 노트로 고마운 마음을 전해요.' },
+    { id: 'teacher', name: '스승의 날', emoji: '🍎', md: [5, 15], gems: 400, c1: '#ff3b5c', c2: '#ffd166', shape: 'orb',
+      theme: '사과 · 칠판', body: '5월 15일 스승의 날 · 칠판 위 사과 노트로 감사를 담아요.' },
+    { id: 'memorial', name: '현충일', emoji: '🕯️', md: [6, 6], gems: 600, c1: '#dfe7ff', c2: '#7c8cff', shape: 'pill',
+      theme: '조기 · 추모', body: '6월 6일 현충일 · 순국선열을 기리는 차분한 노트로 묵념해요.' },
+    { id: 'constitution', name: '제헌절', emoji: '📜', md: [7, 17], gems: 500, c1: '#2b57a5', c2: '#ffd166', shape: 'slim',
+      theme: '헌법 · 태극', body: '7월 17일 제헌절 · 헌법을 지키는 태극 물결 노트.' },
+    { id: 'liberation', name: '광복절', emoji: '🇰🇷', md: [8, 15], gems: 800, c1: '#cd2e3a', c2: '#2b57a5', shape: 'star',
+      theme: '광복 · 태극기 · 불꽃', body: '1945년 8월 15일 광복절 · 태극기 별 노트로 빛나는 자유를 연주해요.' },
+    { id: 'chuseok', name: '추석', emoji: '🌕', lunar: 'chuseok', win: 4, gems: 800, c1: '#ffd166', c2: '#ff8a5c', shape: 'ring',
+      theme: '보름달 · 송편 · 강강술래', body: '음력 8월 15일 추석 · 보름달 노트로 둥글게 이어지는 콤보를 만들어요.' },
+    { id: 'army', name: '국군의 날', emoji: '🎖️', md: [10, 1], gems: 500, c1: '#5a6b4a', c2: '#ffd166', shape: 'pick',
+      theme: '의장대 · 퍼레이드', body: '10월 1일 국군의 날 · 씩씩한 행진 리듬으로 박자를 맞춰요.' },
+    { id: 'gaecheon', name: '개천절', emoji: '🏔️', md: [10, 3], gems: 600, c1: '#2b57a5', c2: '#7c8cff', shape: 'prism',
+      theme: '단군 · 하늘 열림', body: '10월 3일 개천절 · 하늘이 열린 날의 웅장한 노트.' },
+    { id: 'hangeul', name: '한글날', emoji: '📖', md: [10, 9], gems: 600, c1: '#ffffff', c2: '#7c8cff', shape: 'cube',
+      theme: '한글 · 세종대왕', body: '10월 9일 한글날 · 가사 모드로 한글의 소리를 따라 불러 보세요.' },
+    { id: 'halloween', name: '할로윈', emoji: '🎃', md: [10, 31], gems: 600, c1: '#ff8a4c', c2: '#a06bff', shape: 'skull',
+      theme: '호박 · 유령', body: '유령 노트가 떠다니는 할로윈 나이트 · 한정 스킨 해금!' },
+    { id: 'pepero', name: '빼빼로 데이', emoji: '🍫', md: [11, 11], gems: 500, c1: '#c98a55', c2: '#ff5d9e', shape: 'slim',
+      theme: '빼빼로 · 초콜릿', body: '11월 11일 빼빼로 데이 · 하나 둘 셋 넷, 빼빼로처럼 길게 이어지는 콤보 도전!' },
+    { id: 'xmas', name: '크리스마스', emoji: '🎄', md: [12, 25], gems: 700, c1: '#ff3b5c', c2: '#4be1c0', shape: 'crown',
+      theme: '산타 · 트리', body: '산타 노트와 함께하는 크리스마스 · 한정 스킨과 보석 선물!' },
+    { id: 'countdown', name: '연말 카운트다운', emoji: '🎆', md: [12, 31], gems: 700, c1: '#7c8cff', c2: '#ff2d95', shape: 'plasma',
+      theme: '불꽃 · 새해 카운트다운', body: '12월 31일 · 3, 2, 1! 불꽃 노트와 함께 새해를 맞이해요.' }
   ];
+  /* 음력 기념일의 양력 날짜 (2024–2030 실측 · 범위 밖은 가장 가까운 해로 근사) */
+  var LUNAR_DATES = {
+    newyear: { 2024: [2, 10], 2025: [1, 29], 2026: [2, 17], 2027: [2, 7], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3] },
+    chuseok: { 2024: [9, 17], 2025: [10, 6], 2026: [9, 25], 2027: [9, 15], 2028: [10, 3], 2029: [9, 22], 2030: [9, 12] }
+  };
   function dayIndex(d) {
     return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
-  }
-  function holidayOffset(h, now) {
-    var d = now || new Date();
-    var target = new Date(d.getFullYear(), h.md[0] - 1, h.md[1]);
-    var diff = dayIndex(target) - dayIndex(d);
-    if (diff < -180) diff += dayOfYearSpan(d.getFullYear());
-    if (diff > 180) diff -= dayOfYearSpan(d.getFullYear());
-    return diff;
   }
   function dayOfYearSpan(y) {
     return dayIndex(new Date(y + 1, 0, 1)) - dayIndex(new Date(y, 0, 1));
   }
-  function holidayNow(now) {
-    for (var i = 0; i < HOLIDAYS.length; i++) {
-      if (Math.abs(holidayOffset(HOLIDAYS[i], now)) <= 3) return HOLIDAYS[i];
+  function lunarMd(key, year) {
+    var t = LUNAR_DATES[key];
+    if (!t) return [1, 1];
+    if (t[year]) return t[year];
+    var best = null;
+    Object.keys(t).forEach(function (k) {
+      var y = parseInt(k, 10);
+      if (best === null || Math.abs(y - year) < Math.abs(best - year)) best = y;
+    });
+    return t[best] || [1, 1];
+  }
+  function holidayMd(h, year) {
+    var y = year || new Date().getFullYear();
+    return h.lunar ? lunarMd(h.lunar, y) : h.md;
+  }
+  function holidayTarget(h, now) {
+    var d = now || new Date();
+    var y = d.getFullYear();
+    var md = holidayMd(h, y);
+    var t = new Date(y, md[0] - 1, md[1]);
+    var diff = dayIndex(t) - dayIndex(d);
+    /* 이미 지난 기념일은 다음 해 것으로 — 단, 기간(±window) 안이면 그대로 둔다 */
+    if (diff < -holidayWindow(h)) {
+      md = holidayMd(h, y + 1);
+      t = new Date(y + 1, md[0] - 1, md[1]);
     }
-    return null;
+    return t;
+  }
+  function holidayOffset(h, now) {
+    return dayIndex(holidayTarget(h, now)) - dayIndex(now || new Date());
+  }
+  function holidayWindow(h) { return h.win || 3; }
+  function holidayActive(now) {
+    var d = now || new Date();
+    return HOLIDAYS.filter(function (h) { return Math.abs(holidayOffset(h, d)) <= holidayWindow(h); });
+  }
+  function holidayNow(now) {
+    var list = holidayActive(now);
+    if (!list.length) return null;
+    /* on ties prefer the exact date */
+    list.sort(function (a, b) { return Math.abs(holidayOffset(a, now)) - Math.abs(holidayOffset(b, now)); });
+    return list[0];
   }
   function holidayUpcoming(n) {
     var out = HOLIDAYS.map(function (h) { return { h: h, off: holidayOffset(h) }; })
-      .filter(function (x) { return x.off > 3; })
+      .filter(function (x) { return x.off > holidayWindow(x.h); })
       .sort(function (a, b) { return a.off - b.off; });
     return out.slice(0, n || 3);
+  }
+  /* full year calendar — every anniversary with its date and D-day */
+  function holidayCalendar(now) {
+    var d = now || new Date();
+    return HOLIDAYS.map(function (h) {
+      var t = holidayTarget(h, d);
+      var off = dayIndex(t) - dayIndex(d);
+      return {
+        id: h.id, name: h.name, emoji: h.emoji, lunar: !!h.lunar, theme: h.theme || '',
+        md: [t.getMonth() + 1, t.getDate()], date: (t.getMonth() + 1) + '/' + t.getDate(),
+        year: t.getFullYear(), off: off, gems: h.gems || 0, body: h.body || '',
+        c1: h.c1, c2: h.c2, shape: h.shape || 'pill',
+        active: Math.abs(off) <= holidayWindow(h), today: off === 0
+      };
+    }).sort(function (a, b) {
+      /* 다가오는 기념일이 먼저, 지난 기념일은 뒤에 (최근 것부터) */
+      var aa = a.off < 0 ? 1000 - a.off : a.off;
+      var bb = b.off < 0 ? 1000 - b.off : b.off;
+      return aa - bb;
+    });
   }
   function holidayKey(h) {
     var d = new Date();
@@ -1771,19 +1857,22 @@
     return { id: 'hday_' + h.id + '_' + me.id, name: h.emoji + ' ' + h.name + ' 한정 · ' + me.name,
       rarity: 'legend', c1: h.c1, c2: h.c2, char: me.id, holiday: h.id };
   }
-  function holidayEventRows() {
+  function holidayEventRows(now) {
     var v = p7(); if (!v) return [];
-    var h = holidayNow();
-    if (!h) return [];
-    var key = holidayKey(h);
-    var claimed = !!(v.claimedEvents && v.claimedEvents[key]);
-    var off = holidayOffset(h);
-    return [{
-      id: key, holiday: true, holidayId: h.id, title: h.emoji + ' ' + h.name + ' 한정 이벤트',
-      body: h.body + '\n한정 뽑기에서 ' + h.name + ' 스킨도 만나보세요.',
-      period: off === 0 ? '오늘 · D-DAY' : (off < 0 ? 'D+' + (-off) : 'D-' + off),
-      reward_gems: h.gems, reward_item: '한정 스킨 뽑기권', claimed: claimed
-    }];
+    /* v8.3: every anniversary inside its window gets its own row */
+    var list = holidayActive(now);
+    if (!list.length) return [];
+    return list.map(function (h) {
+      var key = holidayKey(h);
+      var claimed = !!(v.claimedEvents && v.claimedEvents[key]);
+      var off = holidayOffset(h, now);
+      return {
+        id: key, holiday: true, holidayId: h.id, title: h.emoji + ' ' + h.name + ' 한정 이벤트',
+        body: (h.theme ? '🎨 ' + h.theme + ' · ' : '') + h.body + '\n한정 상점·한정 뽑기에서 ' + h.name + ' 캐릭터 · 스킨 · 노트 스킨도 만나보세요.',
+        period: off === 0 ? '오늘 · D-DAY' : (off < 0 ? 'D+' + (-off) : 'D-' + off),
+        reward_gems: h.gems, reward_item: '한정 스킨 뽑기권', claimed: claimed
+      };
+    });
   }
   function claimHolidayEvent(ev, btn) {
     var p = prog(); var v = p7();
@@ -1838,20 +1927,23 @@
       }
       box.appendChild(d);
     });
-    /* upcoming holiday schedule — always visible, even with no event running */
-    var soon = upcomingRows();
+    /* complete anniversary calendar — every Korean anniversary, always visible */
+    var cal = holidayRowsAll();
     var head = document.createElement('h4');
     head.className = 'v7soon-head';
-    head.textContent = '📅 다가오는 기념일 · 한정 뽑기 일정';
+    head.textContent = '📅 기념일 · 국경일 달력 (' + cal.length + '개) · 다가오는 순';
     box.appendChild(head);
     var wrap = document.createElement('div');
-    wrap.className = 'v7soon';
-    if (!soon.length) wrap.innerHTML = '<div class="tiny">올해 남은 기념일이 없어요.</div>';
-    soon.forEach(function (x) {
+    wrap.className = 'v7soon v7cal';
+    if (!cal.length) wrap.innerHTML = '<div class="tiny">등록된 기념일이 없어요.</div>';
+    cal.forEach(function (x) {
       var row = document.createElement('div');
-      row.className = 'v7soon-row';
-      row.innerHTML = '<b>' + esc(x.title) + '</b><span>' + esc(x.when) + '</span>' +
-        '<small>💎 ' + fmt(x.gems) + ' · 한정 스킨</small>';
+      row.className = 'v7soon-row' + (x.active ? ' now' : '') + (x.dday === '오늘' ? ' dday' : '');
+      row.style.setProperty('--h1', x.c1 || '#ffd166');
+      row.style.setProperty('--h2', x.c2 || '#7c8cff');
+      row.innerHTML = '<b>' + esc(x.emoji) + ' ' + esc(x.name) + (x.lunar ? ' <i class="v7cal-lunar">음력</i>' : '') + '</b>' +
+        '<span>' + esc(x.date) + ' · ' + esc(x.dday) + '</span>' +
+        '<small>💎 ' + fmt(x.gems) + (x.theme ? ' · ' + esc(x.theme) : '') + '</small>';
       wrap.appendChild(row);
     });
     box.appendChild(wrap);
@@ -3514,13 +3606,22 @@
         claimed: true, local: true };
     });
   }
-  function upcomingRows() {
+  function upcomingRows(n) {
     var out = [];
-    holidayUpcoming(3).forEach(function (x) {
+    holidayUpcoming(n || 3).forEach(function (x) {
       out.push({ id: 'soon-' + x.h.id, title: x.h.emoji + ' ' + x.h.name + ' 이벤트',
         when: 'D-' + x.off, gems: x.h.gems, body: x.h.body });
     });
     return out;
+  }
+  function holidayRowsAll(now) {
+    return holidayCalendar(now).map(function (x) {
+      return {
+        id: 'cal-' + x.id, name: x.name, emoji: x.emoji, date: x.date, lunar: x.lunar,
+        dday: x.off === 0 ? '오늘' : (x.off > 0 ? 'D-' + x.off : 'D+' + (-x.off)),
+        gems: x.gems, theme: x.theme, active: x.active, c1: x.c1, c2: x.c2
+      };
+    });
   }
   function syncRedeemMessage(msgEl, text, ok) {
     if (msgEl) {
@@ -4305,7 +4406,7 @@
     if (help) help.textContent = 'Uvimmuwan beat · 플레이 방법';
     var foot = $('#scrHome .homefoot') && $('#scrHome .homefoot').parentNode;
     var tiny = $('#scrHome > .home > p.tiny');
-    if (tiny) tiny.innerHTML = '기록·보석·스킨·칭호는 계정에 저장돼요 · 유뷤무환(@유뷤무환11) · Uvimmuwan beat v8.2';
+    if (tiny) tiny.innerHTML = '기록·보석·스킨·칭호는 계정에 저장돼요 · 유뷤무환(@유뷤무환11) · Uvimmuwan beat v8.3';
   }
 
   function bindRedeem() {
@@ -4434,9 +4535,9 @@
   }
 
   /* public hooks used by app.js */
-  window.UBM_VERSION = '7.8';
+  window.UBM_VERSION = '8.3';
   window.__v7 = {
-    version: '7.8',
+    version: '8.3',
     characters: CHARACTERS,
     charByStage: charByStage,
     titles: TITLES,
@@ -4454,6 +4555,9 @@
     centerHit: centerHit,
     holidayNow: holidayNow,
     holidayUpcoming: holidayUpcoming,
+    holidayActive: holidayActive,
+    holidayCalendar: holidayCalendar,
+    holidayMd: holidayMd,
     holidays: HOLIDAYS,
     openEvents: openEvents,
     drawEffect: drawEffect,

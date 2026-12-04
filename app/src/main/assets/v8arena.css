@@ -252,3 +252,37 @@
   .ar-stick{left:26px;bottom:26px;width:140px;height:140px}
   #scrArena .ar-top{padding-top:14px}
 }
+
+/* ===== v8.3 · 레벨업(보석 100~900) + 기념일 달력 ===================== */
+.ar-lvup-box{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:9px 0 2px;
+  padding:10px 11px;border-radius:14px;border:1px solid rgba(255,224,102,.34);
+  background:linear-gradient(150deg,rgba(255,224,102,.13),rgba(124,140,255,.07))}
+.ar-lvup-box .tx b{display:block;font-size:12px;font-weight:900;color:#ffe9a8}
+.ar-lvup-box .tx small{display:block;font-size:9px;color:#a9b4d8;margin-top:3px;line-height:1.45}
+.ar-lvup-box .tx small b{display:inline;font-size:9.5px;color:#ffd166}
+.ar-lvup-box button{border:0;border-radius:11px;padding:9px 12px;font-size:10.5px;font-weight:900;white-space:nowrap}
+.ar-lvup-box button.on{color:#0b2016;background:linear-gradient(120deg,#38f9d7,#ffd166);cursor:pointer}
+.ar-lvup-box button.off{color:#8e97b8;background:rgba(255,255,255,.07);cursor:not-allowed}
+.ar-lvup-box.max{opacity:.72;border-color:rgba(56,249,215,.3)}
+.ar-lvcost{margin:10px 0 4px;padding:9px 10px;border-radius:13px;background:rgba(255,255,255,.035);
+  border:1px dashed rgba(150,170,255,.24)}
+.ar-lvcost .h{font-size:9px;font-weight:900;letter-spacing:.2px;color:#8fb4ff;margin-bottom:6px}
+.ar-lvcost .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.ar-lvc{border-radius:9px;padding:5px 2px;text-align:center;background:rgba(255,255,255,.05);
+  border:1px solid rgba(150,170,255,.14)}
+.ar-lvc b{display:block;font-size:8px;font-weight:900;color:#cfd8ff}
+.ar-lvc small{display:block;font-size:8.5px;font-weight:900;color:#ffd166;margin-top:1px}
+.ar-lvc.done{opacity:.45}
+.ar-lvc.now{border-color:#38f9d7;background:rgba(56,249,215,.14)}
+.ar-hcal{display:flex;flex-direction:column;gap:5px;margin-top:7px;max-height:250px;overflow-y:auto}
+.ar-hcalrow{display:grid;grid-template-columns:1fr auto;gap:1px 8px;padding:7px 9px;border-radius:10px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(150,170,255,.14);
+  border-left:3px solid var(--s1,#ffd166)}
+.ar-hcalrow b{font-size:10.5px;font-weight:900}
+.ar-hcalrow b i{font-style:normal;font-size:7.5px;font-weight:900;padding:1px 4px;border-radius:5px;
+  background:rgba(124,140,255,.24);color:#cfd8ff;margin-left:3px}
+.ar-hcalrow span{font-size:9.5px;font-weight:900;color:#ffe9a8;text-align:right}
+.ar-hcalrow small{grid-column:1/-1;font-size:8px;color:#8f9ac0}
+.ar-hcalrow.now{border-color:#ffd166;border-left-color:#ffd166;
+  background:linear-gradient(150deg,rgba(255,224,102,.15),rgba(124,140,255,.07))}
+.ar-shopitem.now{box-shadow:0 0 0 1px rgba(255,224,102,.3) inset}

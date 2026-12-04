@@ -1,5 +1,5 @@
 /* =========================================================================
-   Uvimmuwan beat · v8.2 core
+   Uvimmuwan beat · v8.3 core
    ---------------------------------------------------------------------------
    Season pass (Lv.1–100 + 특수 회원권), the deterministic 3-week Saturday
    maintenance window, 4-week character waves / 5-week map waves, the 150-floor
@@ -12,7 +12,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '8.2';
+  var VERSION = '8.3';
   window.UBM_VERSION = VERSION;
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -632,23 +632,19 @@
   }
 
   /* ======================================================================
-     8. DIFFICULTY BASE NOTE SPEEDS — EASY 1 · NORMAL 2 · DIFFICULT 3 · CRAZY 5
+     8. NOTE SPEED — v8.3: 난이도는 채보만 바꾸고, 속도는 플레이어가 정한 값
+     EASY·NORMAL·DIFFICULT·CRAZY 모두 같은 내 배속으로 플레이합니다.
      ====================================================================== */
-  var DIFF_SPEED = { easy: 1, normal: 2, difficult: 3, crazy: 5 };
-  var speedAuto = true;
+  var DIFF_SPEED = { easy: 1, normal: 2, difficult: 3, crazy: 5 }; /* legacy reference only */
+  var speedAuto = false;
   function baseSpeedOf(diff) { return DIFF_SPEED[diff] || 1; }
   function applyBaseSpeed(diff) {
     var E = api(); if (!E) return 0;
-    var s = baseSpeedOf(diff);
-    /* v8.1: the engine owns the setting now — it writes the difficulty, the
-       speed, the HUD badge and the slider in one go (EASY 1 · NORMAL 2 ·
-       DIFFICULT 3 · CRAZY 5) */
-    if (E.applyDiffSpeed) { E.applyDiffSpeed(diff); speedAuto = true; return s; }
-    if (E.setSpeed) E.setSpeed(s, null, true);
-    else E.settings.speed = s;
-    speedAuto = true;
-    if (E.saveSettings) E.saveSettings();
-    return s;
+    /* v8.3: only the difficulty changes — the speed setting is never touched */
+    if (E.applyDiffSpeed) E.applyDiffSpeed(diff);
+    else if (E.settings && E.settings.diff !== diff) E.settings.diff = diff;
+    speedAuto = false;
+    return (E.settings && E.settings.speed) || 0;
   }
   function markSpeedCustom() {
     var E = api();
@@ -664,11 +660,11 @@
   function speedState() {
     var E = api();
     return { diff: E ? E.settings.diff : 'normal', speed: E ? E.settings.speed : 1,
-      auto: speedAutoOn(), base: DIFF_SPEED };
+      auto: false, base: DIFF_SPEED };
   }
   function ensureBaseForStart(diff) {
-    if (!speedAutoOn()) return false;
-    return applyBaseSpeed(diff) > 0;
+    /* v8.3: nothing to force at start — the player's own speed always applies */
+    return false;
   }
 
   /* ======================================================================

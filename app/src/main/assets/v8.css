@@ -379,3 +379,51 @@
 .v8go-gem.shape-ring i{background:none;border:8px solid var(--k1);border-radius:50%}
 .v8go-gem.shape-bolt i{clip-path:polygon(56% 0,20% 56%,46% 56%,36% 100%,84% 40%,52% 40%)}
 .v8go-gem.shape-pixel i{border-radius:6px;transform:rotate(0)}
+
+/* ===== v8.3 · 기념일 특별 미션 (🎵 피아노 곡 + 미션 3종) =============== */
+.fest-sheet{max-height:88dvh;overflow-y:auto}
+.fest-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px;margin:2px 0 6px;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none}
+.fest-chips::-webkit-scrollbar{display:none}
+.fest-chip{flex:0 0 auto;min-width:74px;border:1px solid rgba(150,170,255,.2);border-radius:12px;
+  padding:6px 7px;background:rgba(255,255,255,.04);color:#dfe6ff;text-align:left;cursor:pointer}
+.fest-chip b{display:block;font-size:15px;line-height:1.1}
+.fest-chip span{display:block;font-size:9px;font-weight:900;margin-top:2px;white-space:nowrap}
+.fest-chip small{display:block;font-size:7.5px;color:#8f9ac0;font-weight:800;margin-top:1px}
+.fest-chip.on{border-color:var(--h1,#ffd166);
+  background:linear-gradient(150deg,color-mix(in srgb,var(--h1,#ffd166) 26%,transparent),rgba(124,140,255,.1))}
+.fest-chip.ready{box-shadow:0 0 0 1px rgba(255,224,102,.5) inset}
+.fest-card{border-radius:16px;border:1px solid rgba(150,170,255,.22);padding:11px;margin:4px 0 8px;
+  background:linear-gradient(160deg,rgba(124,140,255,.10),rgba(255,255,255,.02))}
+.fest-top{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.fest-top .fe{font-size:26px;line-height:1;
+  width:42px;height:42px;display:grid;place-items:center;border-radius:13px;
+  background:linear-gradient(150deg,var(--h1,#ffd166),var(--h2,#7c8cff))}
+.fest-top .ft b{display:block;font-size:14px;font-weight:900}
+.fest-top .ft small{display:block;font-size:9px;color:#9fb0d8;margin-top:2px}
+.fest-song{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center;
+  padding:9px 10px;border-radius:12px;margin-bottom:9px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(150,170,255,.18)}
+.fest-song b{grid-column:1;grid-row:1;font-size:11.5px;font-weight:900}
+.fest-song small{grid-column:1;grid-row:2;font-size:8.5px;color:#8f9ac0;line-height:1.35}
+.fest-song .fest-play{grid-column:2;grid-row:1/3;align-self:center;border:0;border-radius:11px;padding:10px 13px;font-size:11px;
+  font-weight:900;color:#0b2016;background:linear-gradient(120deg,#38f9d7,#ffd166);cursor:pointer}
+.fest-missions{display:flex;flex-direction:column;gap:7px}
+.fest-m{padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.04);
+  border:1px solid rgba(150,170,255,.14)}
+.fest-m.done{border-color:rgba(255,224,102,.42);background:linear-gradient(150deg,rgba(255,224,102,.12),rgba(255,255,255,.02))}
+.fest-m.claimed{opacity:.62}
+.fm-h{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.fm-h b{font-size:10.5px;font-weight:900}
+.fm-h span{font-size:8px;font-weight:900;color:#ffd166;white-space:nowrap}
+.fm-d{font-size:8.5px;color:#8f9ac0;margin-top:2px;line-height:1.4}
+.fm-bar{height:5px;border-radius:99px;background:rgba(255,255,255,.08);margin:6px 0 6px;overflow:hidden}
+.fm-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#38f9d7,#ffd166)}
+.fm-f{display:flex;justify-content:flex-end}
+.fm-btn{border:1px solid rgba(150,170,255,.28);background:rgba(255,255,255,.06);color:#cfd8ff;
+  border-radius:9px;padding:5px 10px;font-size:9px;font-weight:900}
+.fm-btn.claim{color:#0b2016;border:0;background:linear-gradient(120deg,#38f9d7,#ffd166);cursor:pointer;
+  animation:fmpulse 1.6s ease-in-out infinite}
+.fm-btn.done{color:#38f9d7;border-color:rgba(56,249,215,.4);background:rgba(56,249,215,.1)}
+@keyframes fmpulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}
+.fest-owned{font-size:8.5px;color:#9fb0d8;text-align:center;margin-top:8px;font-weight:800}

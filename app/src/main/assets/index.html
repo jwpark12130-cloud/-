@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Uvimmuwan beat</title>
-<meta name="ubm-version" content="8.2">
+<meta name="ubm-version" content="8.3">
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/barlow-condensed-900.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -61,12 +61,12 @@
     <div class="intro">
       <div class="ring"><i></i><i></i><i></i><b>♪</b></div>
       <h1>Uvimmuwan beat<span>RHYTHM PRISM · 46 SONGS · 150F TOWER</span></h1>
-      <p id="introLine">4레인 리듬 게임 · 46곡 · 보스 타워 150층 × 11<br>⚔️ U Beat 아레나 · 100맵 · 1v1~5v5 · Lv.11 장비<br>시즌 패스 Lv.1–100 · 7등급 뽑기 · 음악 감상실 악보 · 비밀 캐릭터 유뷤무환</p>
+      <p id="introLine">4레인 리듬 게임 · 46곡 · 보스 타워 150층 × 11<br>⚔️ U Beat 아레나 · 100맵 · 1v1~5v5 · Lv.1–11 보석 레벨업<br>시즌 패스 Lv.1–100 · 7등급 뽑기 · 음악 감상실 악보 · 기념일 21일 · 비밀 캐릭터 유뷤무환</p>
       <div class="acts">
         <button id="btnIntroStart" class="btn primary">게임 시작</button>
         <button id="btnIntroLogin" class="btn">로그인 / 회원가입</button>
       </div>
-      <div class="tiny" id="introWho">닉네임과 4자리 PIN으로 기록을 서버에 저장해요 · v8.2</div>
+      <div class="tiny" id="introWho">닉네임과 4자리 PIN으로 기록을 서버에 저장해요 · v8.3</div>
     </div>
   </section>
 
@@ -429,7 +429,7 @@
         <li><b>PERFECT</b> ±65ms · <b>GREAT</b> ±115ms · <b>GOOD</b> ±165ms</li>
         <li><b>멜로디 모드</b> — 220~2600Hz의 멜로디·톤만 따라 노트를 만듭니다(킥·하이햇 제외). <b>가사 모드</b>는 보컬 대역(300~3400Hz)의 발음을 따릅니다.</li>
         <li><b>4난이도</b> — EASY · NORMAL · DIFFICULT · CRAZY</li>
-        <li><b>노트 속도</b>는 <b>0.6x ~ 10.0x</b>까지 조절할 수 있어요.</li>
+        <li><b>노트 속도</b>는 <b>0.6x ~ 10.0x</b>까지 조절할 수 있어요. 내가 정한 배속은 <b>난이도를 바꿔도 그대로</b> 적용됩니다.</li>
         <li><b>길게 이어지는 HOLD 노트</b>는 끝까지 잡고 있어야 하고, 끝에 조금 못 미쳐 떼도 인정됩니다.</li>
         <li><b>퀘스트</b>(기본 100 / 스페셜 200 보석)로 보석을 모아 <b>상점</b>에서 아이템과 노트 이펙트를 사세요. 아이템은 하루 30개까지.</li>
         <li>아무 곡이나 <b>PERFECT GAME</b>을 달성하면 그 곡의 <b>스킨</b>이 열립니다.</li>
@@ -441,7 +441,6 @@
         <li><b>보스 타워</b> — 1F–150F, 층마다 11스테이지. 층을 깨면 고유 칭호, 150F STAGE 11을 깨면 비밀 캐릭터 <b>유뷤무환</b>(5각성·히든 능력). 스킨 타워는 CRAZY보다 어려운 <b>OVER-CRAZY</b>.</li>
         <li><b>뽑기</b> — 기본 30% · 희귀 30% · 레어 15% · 전설 15% · 울트라 전설 8% · 스페셜 1.99998% · 히든 0.00002%. 테이프를 옆으로 문질러 상자를 열고, 등급별 아우라·번개를 확인하세요. 「📊 뽑기 등급표」에서 전체 확률과 아이템을 볼 수 있어요.</li>
         <li><b>음악 감상실</b> — 전곡을 들으며 실시간 피아노 악보(높은음자리·낮은음자리)를 보고, SVG · PNG · MusicXML · 인쇄용 HTML로 다운로드하세요.</li>
-        <li><b>난이도 기본 노트 속도</b> — EASY 1x · NORMAL 2x · DIFFICULT 3x · CRAZY 5x. 난이도를 고르면 자동 적용되고, 이후 원하는 속도로 바꿀 수 있어요.</li>
         <li><b>내 노래 불러오기</b> — 기기의 음악 파일을 고르면 이 기기에서 멜로디를 분석해 바로 플레이합니다.</li>
       </ul>
       <p style="opacity:.7">곡: 유뷤무환(@유뷤무환11) 33곡 + AI 오리지널 피아노 12곡 + 연습곡 1 = 46곡 · 기록은 계정에 저장됩니다.</p>
@@ -855,6 +854,7 @@
 <script src="v8gacha.js"></script>
 <script src="v8sheet.js"></script>
 <script src="v8ui.js"></script>
+<script src="v8fest.js"></script>
 <script src="v8arena.js"></script>
 <script src="v8arena_ui.js"></script>
 </body>

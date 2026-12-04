@@ -1,5 +1,5 @@
 /* =========================================================================
-   Uvimmuwan beat · v8.2 — ⚔️ U Beat 아레나
+   Uvimmuwan beat · v8.3 — ⚔️ U Beat 아레나
    -------------------------------------------------------------------------
    A Brawl-Stars-style team arena that lives inside Uvimmuwan beat.
 
@@ -21,7 +21,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '8.2';
+  var VERSION = '8.3';
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -257,6 +257,8 @@
      ====================================================================== */
   var COSTS = { gadget: 150, gear: 100, special: 200, mythic: 300, wonderful: 400 };
   var MAX_LEVEL = 11;
+  /* v8.3 — 아레나 캐릭터 레벨업 비용(보석) · Lv.1→2 부터 Lv.10→11 까지 100~900 계단식 */
+  var LEVEL_GEM_COSTS = [100, 150, 200, 300, 400, 500, 600, 700, 800, 900];
   var XP_TABLE = [0, 80, 200, 360, 560, 800, 1080, 1400, 1760, 2160, 2600]; /* index 0 → Lv.1 */
   var UNLOCK = { gadget: 5, gear: 6, special: 7, gear2: 8, skin: 9, mythic: 10, wonderful: 11 };
   var HOLIDAY_PRICES = { character: 1000, skin: 1500, note: 1500 };
@@ -321,24 +323,50 @@
     if (lv >= MAX_LEVEL) return 0;
     return (XP_TABLE[lv] || 0) - (XP_TABLE[lv - 1] || 0);
   }
+  function levelGemCost(level) {
+    var lv = clamp(level | 0, 1, MAX_LEVEL);
+    return lv >= MAX_LEVEL ? 0 : LEVEL_GEM_COSTS[lv - 1];
+  }
   function addXp(charId, xp) {
     var st = state();
     if (!st || !charId || !xp) return { ok: false };
     var rec = st.lv[charId] || (st.lv[charId] = { xp: 0, level: 1 });
-    var before = levelFromXp(rec.xp || 0);
+    if (!rec.level) rec.level = 1;
+    /* v8.3: XP only fills the bar — 레벨업은 보석을 내고 직접 눌러요 */
     rec.xp = Math.max(0, Math.min(XP_TABLE[MAX_LEVEL - 1], (rec.xp || 0) + (xp | 0)));
-    rec.level = levelFromXp(rec.xp);
-    var p = progress();
-    var gained = [];
-    if (rec.level > before) {
-      for (var lv = before + 1; lv <= rec.level; lv++) {
-        var u = Object.keys(UNLOCK).filter(function (k) { return UNLOCK[k] === lv; })[0];
-        gained.push({ level: lv, unlock: u || '' });
-      }
-      if (p) p.gems = (p.gems || 0) + 40 * (rec.level - before);  /* level-up bonus */
-    }
     save();
-    return { ok: true, level: rec.level, xp: rec.xp, up: rec.level - before, gained: gained, gainedGems: 40 * (rec.level - before) };
+    return { ok: true, level: rec.level, xp: rec.xp, up: 0, gained: [], gainedGems: 0 };
+  }
+  /* 다음 레벨에 필요한 XP 와 보석을 한 번에 알려줍니다 */
+  function levelUpInfo(charId) {
+    var lv = charLevel(charId);
+    if (lv >= MAX_LEVEL) return { level: lv, max: true, next: lv, cost: 0, needXp: 0, haveXp: 0, xpLeft: 0, xpOk: true, can: false, unlock: '' };
+    var needXp = (XP_TABLE[lv] || 0) - (XP_TABLE[lv - 1] || 0);
+    var haveXp = Math.max(0, charXp(charId) - (XP_TABLE[lv - 1] || 0));
+    var cost = levelGemCost(lv);
+    var p = progress();
+    var gems = p ? (p.gems || 0) : 0;
+    var unlock = Object.keys(UNLOCK).filter(function (k) { return UNLOCK[k] === lv + 1; })[0] || '';
+    return {
+      level: lv, max: false, next: lv + 1, cost: cost, gems: gems, needXp: needXp, haveXp: haveXp,
+      xpLeft: Math.max(0, needXp - haveXp), xpOk: haveXp >= needXp, gemsOk: gems >= cost,
+      can: haveXp >= needXp && gems >= cost, unlock: unlock
+    };
+  }
+  /* 레벨업: XP 조건을 채우고 보석을 내면 한 단계 오릅니다 */
+  function levelUp(charId) {
+    var st = state(), p = progress();
+    if (!st || !p) return { ok: false, reason: 'no-state' };
+    var info = levelUpInfo(charId);
+    if (info.max) return { ok: false, reason: 'max', level: info.level };
+    if (!info.xpOk) return { ok: false, reason: 'xp', need: info.xpLeft, level: info.level };
+    if (!info.gemsOk) return { ok: false, reason: 'gems', need: info.cost, gems: p.gems || 0, level: info.level };
+    var rec = st.lv[charId] || (st.lv[charId] = { xp: 0, level: 1 });
+    p.gems = (p.gems || 0) - info.cost;
+    rec.level = info.next;
+    var unlock = Object.keys(UNLOCK).filter(function (k) { return UNLOCK[k] === info.next; })[0] || '';
+    save();
+    return { ok: true, level: rec.level, cost: info.cost, gems: p.gems, unlock: unlock };
   }
   function unlocked(charId, kind) {
     var lv = charLevel(charId);
@@ -1532,9 +1560,26 @@
   /* ======================================================================
      8. HOLIDAY LIMITED SHOP (exact prices)
      ====================================================================== */
+  function holidayCalendar() {
+    var V = v7();
+    if (V && V.holidayCalendar) { try { return V.holidayCalendar(); } catch (e) {} }
+    var hs = (V && V.holidays) || [];
+    return hs.map(function (h) {
+      var md = h.md || [1, 1];
+      return { id: h.id, name: h.name, emoji: h.emoji, md: md, date: md[0] + '/' + md[1], off: 0,
+        gems: h.gems || 0, body: h.body || '', theme: h.theme || '', c1: h.c1, c2: h.c2, active: false, lunar: !!h.lunar };
+    });
+  }
+  function activeHolidays() {
+    var V = v7();
+    if (V && V.holidayActive) { try { return V.holidayActive(); } catch (e) {} }
+    return [];
+  }
   function holidayItems() {
     var V = v7(), out = [];
     var hs = (V && V.holidays) || [];
+    var cal = {};
+    holidayCalendar().forEach(function (c) { cal[c.id] = c; });
     var chars = roster();
     var usedC = {}, usedS = {};
     function takeChar(seed, skip) {
@@ -1547,21 +1592,26 @@
     }
     hs.forEach(function (h, hi) {
       var ch = takeChar(hi * 3 + 1);
+      var cn = cal[h.id] || {};
+      var dateTxt = cn.date || ((h.md || [1, 1]).join('/'));
       out.push({
         id: 'hchar_' + h.id, kind: 'character', holiday: h.id, emoji: h.emoji,
         name: h.emoji + ' ' + h.name + ' 한정 캐릭터 · ' + ch.name, cost: HOLIDAY_PRICES.character,
-        c1: h.c1, c2: h.c2, charId: ch.id, value: { charId: ch.id }
+        c1: h.c1, c2: h.c2, charId: ch.id, value: { charId: ch.id },
+        date: dateTxt, dday: cn.off, theme: h.theme || '', active: !!cn.active
       });
       var sc = takeChar(hi * 5 + 3);
       out.push({
         id: 'hskin_' + h.id, kind: 'skin', holiday: h.id, emoji: h.emoji,
         name: h.emoji + ' ' + h.name + ' 한정 스킨 · ' + sc.name, cost: HOLIDAY_PRICES.skin,
-        c1: h.c1, c2: h.c2, charId: sc.id, value: { skinId: 'hday_' + h.id + '_' + sc.id }
+        c1: h.c1, c2: h.c2, charId: sc.id, value: { skinId: 'hday_' + h.id + '_' + sc.id },
+        date: dateTxt, dday: cn.off, theme: h.theme || '', active: !!cn.active
       });
       out.push({
         id: 'hnote_' + h.id, kind: 'note', holiday: h.id, emoji: h.emoji,
         name: h.emoji + ' ' + h.name + ' 한정 노트 스킨', cost: HOLIDAY_PRICES.note,
-        c1: h.c1, c2: h.c2, value: { noteId: 'hday_note_' + h.id }
+        c1: h.c1, c2: h.c2, value: { noteId: 'hday_note_' + h.id },
+        date: dateTxt, dday: cn.off, theme: h.theme || '', active: !!cn.active
       });
     });
     return out;
@@ -1578,7 +1628,12 @@
     var v = V && V.p7 ? V.p7() : null;
     if (item.kind === 'character' && v) v.chars[item.value.charId] = true;
     if (item.kind === 'skin' && v) { v.charSkin[item.value.skinId] = true; v.charSkin['hday_' + item.holiday] = true; }
-    if (item.kind === 'note') { p.noteSkins = p.noteSkins || {}; p.noteSkins[item.value.noteId] = true; }
+    if (item.kind === 'note') {
+      p.noteSkins = p.noteSkins || {};
+      p.noteSkins[item.value.noteId] = true;
+      /* v8.3: 산 직후 바로 장착해 노트 모양이 눈에 보이게 */
+      p.noteSkinEq = item.value.noteId;
+    }
     save();
     return { ok: true, item: item, cost: item.cost, gems: p.gems };
   }
@@ -1638,12 +1693,13 @@
     gadgets: GADGET_DEFS, specials: SPECIAL_DEFS, mythics: MYTHIC_DEFS, commonGears: COMMON_GEARS, skins: SKINS,
     costs: COSTS, unlock: UNLOCK, maxLevel: MAX_LEVEL, xpTable: XP_TABLE, holidayPrices: HOLIDAY_PRICES,
     state: state, save: save,
-    level: { of: charLevel, xp: charXp, need: xpNeed, into: xpInto, toNext: xpToNext, add: addXp, fromXp: levelFromXp, unlocked: unlocked },
+    level: { of: charLevel, xp: charXp, need: xpNeed, into: xpInto, toNext: xpToNext, add: addXp, fromXp: levelFromXp, unlocked: unlocked,
+      cost: levelGemCost, costs: LEVEL_GEM_COSTS, info: levelUpInfo, up: levelUp },
     kit: kitFor, load: loadOf, equip: equip, buy: buy, shop: shopItems, owns: ownsItem, reqLevel: reqLevel,
     selected: selectedChar, select: selectChar, teamSize: function () { var st = state(); return st ? st.teamSize : 5; }, setTeamSize: setTeamSize,
     match: { create: createMatch, step: stepMatch, simulate: simulate, end: endMatch, constants: { MATCH_TIME: MATCH_TIME, GEM_NEED: GEM_NEED, GEM_HOLD: GEM_HOLD, RESPAWN: RESPAWN } },
     room: room,
-    holiday: { items: holidayItems, buy: buyHoliday, prices: HOLIDAY_PRICES },
+    holiday: { items: holidayItems, buy: buyHoliday, prices: HOLIDAY_PRICES, calendar: holidayCalendar, active: activeHolidays },
     record: recordMatch,
     botNames: BOT_NAMES,
     util: { hash: hash, rng: rng, clamp: clamp, fmt: fmt, esc: esc, round: round, inBushAt: inBushAt, onSpeed: onSpeed, damageOf: damageOf, fireBasic: fireBasic, useSuper: useSuper, useGadget: useGadget, useWonder: useWonder, applyDamage: applyDamage, kill: kill, respawn: respawn, visible: visible, GEM_NEED: GEM_NEED }

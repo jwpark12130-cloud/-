@@ -1,5 +1,5 @@
 /* =========================================================================
-   Uvimmuwan beat · v8.2 — ⚔️ U Beat 아레나 UI
+   Uvimmuwan beat · v8.3 — ⚔️ U Beat 아레나 UI
    Lobby, growth/shop screens, the live twin-stick match (canvas) and results.
    ========================================================================= */
 (function () {
@@ -14,6 +14,11 @@
   var fmt = function (n) { return Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); };
   function A() { return window.__arena; }
+  /* v8.3 · Lv.1→2 … Lv.10→11 레벨업 보석 비용 (100 ~ 900 계단식) */
+  var LEVEL_ROAD = (function () {
+    var cs = (window.__arena && window.__arena.level && window.__arena.level.costs) || [100, 150, 200, 300, 400, 500, 600, 700, 800, 900];
+    return cs.map(function (c, i) { return { lv: i + 1, cost: c }; });
+  })();
   function progress() { try { return window.__rhythm ? window.__rhythm.progress : null; } catch (e) { return null; } }
   function toast(m, ms) { try { window.__v8.toast(m, ms); } catch (e) {} }
 
@@ -336,9 +341,33 @@
     ];
     var html = '<div class="ar-card" style="margin-top:10px">' +
       '<div class="ar-card-h"><span class="av" style="--a1:' + c.c1 + ';--a2:' + c.c2 + '">' + arena.roles[c.role].icon + '</span>' +
-      '<div class="nm"><b>' + esc(c.name) + ' · Lv.' + lv + '</b><small>아레나 경기로 XP를 모아 Lv.11까지 성장</small></div></div>' +
+      '<div class="nm"><b>' + esc(c.name) + ' · Lv.' + lv + '</b><small>아레나 경기로 XP를 모으고 보석으로 레벨업 · Lv.11까지</small></div></div>' +
       '<div class="ar-xp"><i style="width:' + pct + '%"></i></div>' +
       '<div class="ar-xp-lbl"><span>' + (lv >= 11 ? 'MAX · 모든 장비 해금' : Math.max(0, next - into) + ' XP 남음') + '</span><span>' + pct + '%</span></div></div>';
+
+    /* v8.3 · 레벨업 — 다음 레벨 필요 XP + 보석을 명확하게, 부족하면 차단 */
+    var lvInfo = arena.level.info ? arena.level.info(c.id) : null;
+    if (lvInfo) {
+      var costTxt = lvInfo.max ? 'MAX' : fmt(lvInfo.cost) + '💎';
+      var btnTxt, btnCls, btnAttr = '';
+      if (lvInfo.max) { btnTxt = 'MAX Lv.11'; btnCls = 'off'; }
+      else if (!lvInfo.xpOk) { btnTxt = 'XP ' + fmt(lvInfo.xpLeft) + ' 부족'; btnCls = 'off'; }
+      else if (!lvInfo.gemsOk) { btnTxt = fmt(lvInfo.cost - lvInfo.gems) + '💎 부족'; btnCls = 'off'; }
+      else { btnTxt = 'Lv.' + lvInfo.next + ' 레벨업 · ' + fmt(lvInfo.cost) + '💎'; btnCls = 'on'; btnAttr = ' data-lvup="1"'; }
+      html += '<div class="ar-lvup-box' + (lvInfo.max ? ' max' : '') + '">' +
+        '<div class="tx"><b>다음 레벨업 → Lv.' + (lvInfo.max ? lv : lvInfo.next) + '</b>' +
+        '<small>' + (lvInfo.max ? '최고 레벨이에요 · 모든 장비가 해금됐어요'
+          : '필요 XP ' + fmt(lvInfo.haveXp) + ' / ' + fmt(lvInfo.needXp) + ' · 필요 보석 <b>' + fmt(lvInfo.cost) + '💎</b>' +
+            (lvInfo.unlock ? ' · ' + ({ gadget: '가젯', gear: '기어 1', special: 'U Special', gear2: '기어 2', skin: '아레나 스킨', mythic: '특수 기어', wonderful: 'U Wonderful' }[lvInfo.unlock] || lvInfo.unlock) + ' 해금' : '')) +
+        '</small></div>' +
+        '<button class="' + btnCls + '"' + btnAttr + (btnCls === 'off' ? ' disabled' : '') + '>' + btnTxt + '</button>' +
+        '</div>';
+      var chips = LEVEL_ROAD.map(function (r) {
+        var cls = lv > r.lv ? ' done' : lv === r.lv ? ' now' : '';
+        return '<div class="ar-lvc' + cls + '"><b>Lv.' + r.lv + '→' + (r.lv + 1) + '</b><small>' + fmt(r.cost) + '💎</small></div>';
+      }).join('');
+      html += '<div class="ar-lvcost"><div class="h">레벨업 비용 · 100 ~ 900💎 계단식</div><div class="grid">' + chips + '</div></div>';
+    }
     html += '<div class="ar-lvroad">' + road.map(function (r) {
       var cls = lv === r.lv ? ' on' : lv > r.lv ? ' done' : '';
       return '<div class="ar-lv' + cls + '"><b>Lv.' + r.lv + '</b><small>' + r.icon + ' ' + r.name + '</small><span class="tk">' + (lv >= r.lv ? '✅' : '🔒') + '</span></div>';
@@ -412,6 +441,18 @@
     html += '<p class="tiny" style="text-align:center;margin:10px 0 4px;color:#8e97b8">보석은 아레나 승리(+30) · 레벨업(+40) · 기존 리듬 보상으로 모아요.</p>';
     el.innerHTML = html;
 
+    $$('#arTabGrow [data-lvup]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var r = arena.level.up(c.id);
+        if (r.ok) {
+          var un = r.unlock ? ({ gadget: ' · 가젯 해금', gear: ' · 기어 1 해금', special: ' · U Special 해금', gear2: ' · 기어 2 해금', skin: ' · 스킨 해금', mythic: ' · 특수 기어 해금', wonderful: ' · U Wonderful 해금' }[r.unlock] || '') : '';
+          toast('🎉 Lv.' + r.level + ' 달성! ' + fmt(r.cost) + '💎 사용' + un, 4200);
+        } else if (r.reason === 'gems') toast('💎 보석이 부족해요 · ' + fmt(r.need) + '💎 필요');
+        else if (r.reason === 'xp') toast('⭐ XP가 ' + fmt(r.need) + ' 더 필요해요');
+        else if (r.reason === 'max') toast('이미 최고 레벨(Lv.11)이에요');
+        syncGems(); renderGrow(); renderCard();
+      });
+    });
     $$('#arTabGrow [data-buy]').forEach(function (b) {
       b.addEventListener('click', function () {
         var r = arena.buy(b.dataset.buy, c.id, b.dataset.id);
@@ -446,13 +487,26 @@
 
     function shopRow(x) {
       var owned = !!(st && st.holidayOwned[x.id]);
-      return '<div class="ar-shopitem" style="--s1:' + (x.c1 || '#ff5d9e') + ';--s2:' + (x.c2 || '#7c8cff') + '">' +
+      var dd = (x.dday === 0) ? '오늘' : (typeof x.dday === 'number' ? (x.dday > 0 ? 'D-' + x.dday : 'D+' + (-x.dday)) : '');
+      return '<div class="ar-shopitem' + (x.active ? ' now' : '') + '" style="--s1:' + (x.c1 || '#ff5d9e') + ';--s2:' + (x.c2 || '#7c8cff') + '">' +
         '<span class="si">' + (x.emoji || '🎁') + '</span>' +
-        '<span class="st"><b>' + esc(x.name) + '</b><small>기간 한정 · ' + fmt(x.cost) + '💎</small></span>' +
+        '<span class="st"><b>' + esc(x.name) + '</b><small>' + esc(x.date || '') + (dd ? ' · ' + dd : '') + ' · 기간 한정 · ' + fmt(x.cost) + '💎</small></span>' +
         (owned ? '<button class="off" style="background:rgba(56,249,215,.16);color:#38f9d7">보유</button>'
           : '<button data-hday="' + x.id + '">' + fmt(x.cost) + '💎</button>') + '</div>';
     }
+    var cal = arena.holiday.calendar ? arena.holiday.calendar() : [];
+    var calHtml = cal.length ? '<div class="ar-hcal">' + cal.map(function (x) {
+      var dd = x.off === 0 ? '오늘' : (x.off > 0 ? 'D-' + x.off : 'D+' + (-x.off));
+      return '<div class="ar-hcalrow' + (x.active ? ' now' : '') + '" style="--s1:' + (x.c1 || '#ffd166') + ';--s2:' + (x.c2 || '#7c8cff') + '">' +
+        '<b>' + esc(x.emoji) + ' ' + esc(x.name) + (x.lunar ? ' <i>음력</i>' : '') + '</b>' +
+        '<span>' + esc(x.date) + ' · ' + dd + '</span>' +
+        '<small>💎 ' + fmt(x.gems) + (x.theme ? ' · ' + esc(x.theme) : '') + '</small></div>';
+    }).join('') + '</div>' : '<p class="tiny">등록된 기념일이 없어요.</p>';
     el.innerHTML = '<div class="ar-shopcard" style="margin-top:10px">' +
+      '<h4>📅 기념일 · 국경일 달력 (' + cal.length + '개)</h4>' +
+      '<p>신정 · 설날부터 연말 카운트다운까지, 모든 기념일이 한정 캐릭터 · 스킨 · 노트 스킨을 엽니다. 오늘과 가까운 날은 금색으로 표시돼요.</p>' +
+      calHtml + '</div>' +
+      '<div class="ar-shopcard">' +
       '<h4>🎁 기간 한정 상점</h4><p>기념일마다 다시 열리는 한정 캐릭터 · 스킨 · 노트 스킨. 현금 결제 없이 보석으로만 구매해요.</p>' +
       '<div style="font-size:10px;color:#ffd166;font-weight:900;margin:6px 0 2px">기간 한정 캐릭터 · 1,000💎</div>' +
       groups.character.map(shopRow).join('') +
@@ -469,12 +523,15 @@
           (owned ? '<button class="off" style="background:rgba(56,249,215,.16);color:#38f9d7">보유</button>'
             : '<button data-gear="' + g.id + '">100💎</button>') + '</div>';
       }).join('') + '</div>' +
-      '<p class="tiny" style="text-align:center;color:#8e97b8">표시된 가격은 v8.2 확정 가격입니다 · 캐릭터 1,000 / 스킨·노트 1,500</p>';
+      '<p class="tiny" style="text-align:center;color:#8e97b8">v8.3 확정 가격 · 캐릭터 1,000 / 스킨·노트 1,500 · 기념일 노트 스킨은 구매 즉시 장착됩니다</p>';
 
     $$('#arTabShop [data-hday]').forEach(function (b) {
       b.addEventListener('click', function () {
         var r = arena.holiday.buy(b.dataset.hday);
-        if (r.ok) toast('🎁 ' + r.item.name + ' 구매 완료!');
+        if (r.ok) {
+          toast('🎁 ' + r.item.name + ' 구매 완료!' + (r.item.kind === 'note' ? ' · 노트 스킨을 바로 장착했어요' : ''), 3600);
+          try { if (window.__rhythm && window.__rhythm.syncSettingsUI) window.__rhythm.syncSettingsUI(); } catch (e) {}
+        }
         else if (r.reason === 'gems') toast('💎 보석이 부족해요 · ' + fmt(r.need) + '💎 필요');
         else if (r.reason === 'owned') toast('이미 보유 중이에요');
         syncGems(); renderShop();
@@ -1099,7 +1156,8 @@
       '<div><b>' + me.dealt.toFixed(0) + '</b><small>피해량</small></div>' +
       '</div>' +
       '<div class="ar-xpbig">+' + res.xp + ' XP ' + (res.firstWin ? '· 오늘 첫 승리 +120' : '') + '</div>' +
-      (res.level && res.level.up > 0 ? '<div class="ar-lvup">🎉 Lv.' + res.level.level + ' 달성! 보석 +' + res.level.gainedGems + '</div>' : '') +
+      (res.level && res.level.up > 0 ? '<div class="ar-lvup">🎉 Lv.' + res.level.level + ' 달성!</div>' : '') +
+      (lv < 11 ? '<p class="tiny" style="color:#9fb7ff">🌱 레벨업은 성장 탭에서 · 다음 Lv.' + (lv + 1) + ' 준비물 XP ' + fmt(A().level.info(me.charId).needXp) + ' + ' + fmt(A().level.cost(lv)) + '💎</p>' : '') +
       (res.gemsReward ? '<p class="tiny" style="color:#ffd166">승리 보상 💎 +' + res.gemsReward + '</p>' : '') +
       '<p class="tiny" style="color:#8e97b8;margin-top:8px">' + esc(A().charById(me.charId).name) + ' · Lv.' + lvBefore + ' → Lv.' + lv + '</p>' +
       '<button class="btn primary" id="arAgain" style="margin-top:14px">⚔️ 다시 도전</button>' +
