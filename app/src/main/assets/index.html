@@ -129,6 +129,7 @@
         <button class="tile" id="btnShop"><em>🛒</em><span>상점</span><i>30개/일</i></button>
         <button class="tile" id="btnSkins"><em>✦</em><span>스킨 & 이펙트</span><i>5종</i></button>
         <button class="tile" id="btnSettings"><em>⚙️</em><span>게임 설정</span><i>속도·볼륨</i></button>
+        <button class="tile" id="btnThemes"><em>🌙</em><span>테마 꾸미기</span><i>7종·프롬프트</i></button>
         <button class="tile" id="btnGrades"><em>🏅</em><span>등급표</span><i>9등급</i></button>
         <button class="tile" id="btnHelp"><em>📖</em><span>게임 설명</span><i>플레이 방법</i></button>
         <button class="tile" id="btnUpload"><em>📂</em><span>내 노래<br>불러오기</span><i>파일 분석</i></button>
@@ -148,8 +149,8 @@
   </section>
 
   <!-- ==================== SONG SELECT ==================== -->
-  <section id="scrSelect" class="screen">
-    <div class="res-top">
+  <section id="scrSelect" class="screen selv74">
+    <div class="res-top sel-top">
       <button id="btnSelectBack" class="icon" aria-label="홈">←</button>
       <div><h2>게임 시작</h2><p id="bestTag">곡을 골라요</p></div>
       <span class="gem">💎 <b id="gemCount2">0</b></span>
@@ -158,33 +159,29 @@
     <div class="setup">
       <div class="setup-row">
         <div class="seg seg-diff" id="segDiff">
-          <button data-diff="easy">EASY<small>기본</small></button>
-          <button data-diff="normal" class="on">NORMAL<small>중급</small></button>
-          <button data-diff="difficult">DIFFICULT<small>상급</small></button>
-          <button data-diff="crazy">CRAZY<small>최상급</small></button>
+          <button data-diff="easy">EASY</button>
+          <button data-diff="normal" class="on">NORMAL</button>
+          <button data-diff="difficult">DIFFICULT</button>
+          <button data-diff="crazy">CRAZY</button>
         </div>
       </div>
-      <div class="setup-row">
+      <div class="setup-row sel-duo">
         <div class="seg seg-note" id="segNote">
-          <button data-note="melody" class="on">🎼 멜로디 모드<small>멜로디·톤</small></button>
-          <button data-note="lyric">🎤 가사 모드<small>보컬 리듬</small></button>
+          <button data-note="melody" class="on">🎼 멜로디</button>
+          <button data-note="lyric">🎤 가사</button>
         </div>
+        <button id="btnItems" class="itembtn pill off" type="button" aria-pressed="false">
+          <em>⚡</em><b>아이템</b><span id="lblItems">OFF</span>
+        </button>
       </div>
       <div class="setup-row">
-        <div class="mode-row" id="segPlay">
+        <div class="mode-row slim" id="segPlay">
           <button class="mchip t-solo on" data-play="solo"><em>🎹</em>솔로</button>
-          <button class="mchip t-ranked" data-play="ranked"><em>🏆</em>랭킹전</button>
-          <button class="mchip t-friendly" data-play="friendly"><em>🤝</em>친선전</button>
-          <button class="mchip t-item" data-play="item"><em>⚡</em>아이템전</button>
+          <button class="mchip t-ranked" data-play="ranked"><em>🏆</em>랭킹</button>
+          <button class="mchip t-friendly" data-play="friendly"><em>🤝</em>친선</button>
           <button class="mchip t-team2" data-play="team2"><em>👥</em>2대2</button>
           <button class="mchip t-team4" data-play="team4"><em>👥</em>4대4</button>
         </div>
-      </div>
-      <div class="setup-row item-row" id="rowItems">
-        <button id="btnItems" class="itembtn off" type="button" aria-pressed="false">
-          <em>⚡</em><b>아이템전</b><span id="lblItems">OFF</span>
-        </button>
-        <p class="itembtn-note">ON 하면 <b>1대1 · 2대2 · 4대4 · 친선전 · 랭킹전</b>에서 상점 아이템(미스 가드 · 피버 · 오토 퍼펙트 · 라이벌 방해)을 씁니다.</p>
       </div>
       <div class="setup-row rival-row" id="rowRival">
         <div class="seg seg-rival" id="segRival">
@@ -194,13 +191,10 @@
           <button data-rival="3">최강<small>매우 강함</small></button>
         </div>
       </div>
-      <div class="setup-row">
-        <p class="mp3note">🎧 <span id="mp3Total">45곡 전곡</span> <b>원곡</b> 내장 <i>· 멜로디 / 가사 2모드 × 4난이도</i></p>
-      </div>
     </div>
 
     <div class="list-head">
-      <span>곡 선택 <b id="songCount">45</b></span>
+      <span>곡 선택 <b id="songCount">46</b></span>
       <span id="listModeTag">NORMAL</span>
     </div>
     <div class="song-list" id="songList"></div>

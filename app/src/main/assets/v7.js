@@ -495,14 +495,42 @@
     return svg;
   }
 
+  /* ---- v7.4 anime character art ---------------------------------------
+     Every character now stands as a full-body illustration (chars/<id>.webp,
+     transparent).  The .v7-pose-wrap carries the idle groove and the four
+     hit poses, so the art moves like the old vector rig did. */
+  var ART_FILE = { haru: 'siwoo', mio: 'seojin', zero: 'doyun', yuri: 'harin', kai: 'hyunwoo',
+    byeol: 'yuna', noa: 'taeyang', sera: 'chaewon', ren: 'jiho', arin: 'ara' };
+  function artFile(id) { return ART_FILE[id] || id; }
+  function charArt(id, opts) {
+    opts = opts || {};
+    var c = CHAR_BY_ID[id];
+    if (!c) return '';
+    var variant = opts.variant || 'uniform';
+    var awake = opts.awake;
+    if (awake === undefined) { try { awake = isAwake(id); } catch (e) { awake = false; } }
+    var cls = 'v7-pose-wrap var-' + variant + (awake ? ' awake' : '') + (opts.cls ? ' ' + opts.cls : '');
+    return '<span class="' + cls + '"' + (opts.w ? ' style="width:' + opts.w + 'px"' : '') + '>' +
+      '<i class="v7-art-halo" aria-hidden="true"></i>' +
+      '<span class="v7-art-crop"><img class="v7-char-art" src="chars/' + artFile(id) + '.webp" alt="' +
+        esc(c.name) + '" draggable="false" decoding="async"></span>' +
+      '<i class="v7-art-glow" aria-hidden="true"></i>' +
+      (awake ? '<i class="v7-art-badge" aria-hidden="true">✦</i>' : '') +
+      (variant === 'hanbok' ? '<i class="v7-art-tag" aria-hidden="true">한복</i>' : '') +
+      '</span>';
+  }
+
   function portrait(id, opts) {
     opts = opts || {};
     var c = CHAR_BY_ID[id];
     if (!c) return '';
     var w = opts.w || 96;
-    return '<span class="v7-portrait' + (opts.cls ? ' ' + opts.cls : '') + '" style="width:' + w + 'px">' +
+    var awake = false;
+    try { awake = isAwake(id); } catch (e) {}
+    return '<span class="v7-portrait' + (opts.tall ? ' tall' : '') + (opts.cls ? ' ' + opts.cls : '') + '" ' +
+      'style="width:' + w + 'px' + (opts.tall ? ';height:' + Math.round(w * 1.3) + 'px' : '') + '">' +
       '<i class="v7-portrait-bg" style="--k1:' + c.c1 + ';--k2:' + c.c2 + '"></i>' +
-      svgChar(id, { variant: opts.variant || 'uniform', cls: 'v7-svg-face' }) + '</span>';
+      charArt(id, { variant: opts.variant || 'uniform', awake: awake }) + '</span>';
   }
 
   /* ======================================================================
@@ -560,11 +588,7 @@
       bossClearedAll: false
     };
   }
-  function p7() {
-    var p = prog();
-    if (!p) return null;
-    var v = p.v7;
-    if (!v || typeof v !== 'object') v = p.v7 = {};
+  function fillV7(v) {
     var d = defaults();
     Object.keys(d).forEach(function (k) {
       if (v[k] === undefined) v[k] = (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) ? JSON.parse(JSON.stringify(d[k])) : d[k];
@@ -574,8 +598,21 @@
     });
     if (typeof v.tokens !== 'number') v.tokens = 0;
     if (!Array.isArray(v.starter)) v.starter = [];
-    if (v.admin && (p.gems || 0) < 999999999) p.gems = 999999999;
     return v;
+  }
+  function savedV7() {
+    var p = prog();
+    if (!p) return null;
+    var v = p.v7;
+    if (!v || typeof v !== 'object') v = p.v7 = {};
+    return fillV7(v);
+  }
+  /* While `Uvimun` is on, every reader sees the in-memory overlay instead of
+     the player's saved record.  window._uvmAdminView is never assigned to
+     p.v7, so the account keeps its real save. */
+  function p7() {
+    if (window._uvmAdminSession && window._uvmAdminView) return window._uvmAdminView;
+    return savedV7();
   }
   function hasChar(id) { var v = p7(); return !!(v && v.chars[id]); }
   function ownedChars() { var v = p7(); return CHARACTERS.filter(function (c) { return v && v.chars[c.id]; }); }
@@ -1442,7 +1479,7 @@
     var seg = '';
     for (var i = 1; i <= MAX_LEVEL; i++) seg += '<i class="' + (i <= lv ? 'on' : '') + '"></i>';
     var html = '<div class="v7d-top">' +
-      portrait(id, { w: 186, variant: variantOf() }) +
+      portrait(id, { w: 186, tall: true, variant: variantOf() }) +
       '<div class="v7d-id"><b>' + c.name + '</b><small>' + c.en + ' · ' + (c.gender === 'm' ? '남' : '여') + '</small>' +
       '<i>' + c.alias + '</i><em>' + esc(c.quote) + '</em></div></div>';
     if (!owned) {
@@ -2117,15 +2154,27 @@
   /* animated pose rig: idle breathing/sway + strike when acting ---------- */
   var POSE_HITS = ['pose-hit-0', 'pose-hit-1', 'pose-hit-2', 'pose-hit-3'];
   var bossPoseIx = 0;
+  function poseTargets(el) {
+    var out = [];
+    if (!el) return out;
+    if (el.classList && (el.classList.contains('v7-pose-wrap') || el.classList.contains('v7-svg'))) out.push(el);
+    if (el.querySelectorAll) {
+      Array.prototype.forEach.call(el.querySelectorAll('.v7-pose-wrap, .v7-svg'), function (x) { out.push(x); });
+    }
+    return out;
+  }
   function poseHit(el, lane) {
-    if (!el || !el.classList) return;
+    var targets = poseTargets(el);
+    if (!targets.length) return;
     var cls = POSE_HITS[(lane == null ? (bossPoseIx++) : lane) % 4];
-    POSE_HITS.forEach(function (k) { if (k !== cls) el.classList.remove(k); });
-    el.classList.remove(cls);
-    void el.offsetWidth;
-    el.classList.add(cls);
-    clearTimeout(el._poseT);
-    el._poseT = setTimeout(function () { el.classList.remove(cls); }, 470);
+    targets.forEach(function (t) {
+      POSE_HITS.forEach(function (k) { if (k !== cls) t.classList.remove(k); });
+      t.classList.remove(cls);
+      void t.offsetWidth;
+      t.classList.add(cls);
+      clearTimeout(t._poseT);
+      t._poseT = setTimeout(function () { t.classList.remove(cls); }, 470);
+    });
   }
   function poseDance(el) { poseHit(el, 1); }
   function idleGroove(el, bpm) {
@@ -2136,7 +2185,8 @@
   }
   function grooveAll(root, bpm) {
     if (!root) return;
-    var list = root.classList && root.classList.contains('v7-svg') ? [root] : root.querySelectorAll('.v7-svg');
+    var list = poseTargets(root);
+    if (!list.length && root.classList && root.classList.contains('v7-svg')) list = [root];
     Array.prototype.forEach.call(list, function (el) { idleGroove(el, bpm); });
   }
 
@@ -2145,7 +2195,7 @@
     var c = equippedChar();
     if (!c) return false;
     try {
-      var pv = document.querySelector('#v7playerArt .v7-svg');
+      var pv = document.querySelector('#v7playerArt .v7-pose-wrap, #v7playerArt .v7-svg');
       if (pv) poseHit(pv, lane);
     } catch (e) {}
     /* the character's own hit effect is an awakening reward: before each성 the
@@ -2291,13 +2341,13 @@
       wrap.innerHTML = def.multi.map(function (st, i) {
         var c = charByStage(st);
         return '<span class="v7-final-boss" style="--i:' + i + ';--k1:' + c.c1 + ';--k2:' + c.c2 + '">' +
-          svgChar(c.id, { w: 58, cls: 'v7-svg-boss' }) + '<i>' + c.name + '</i></span>';
+          charArt(c.id, {}) + '<i>' + c.name + '</i></span>';
       }).join('');
     } else {
       var c = charByStage(def.stage);
       if (!c) return;
       wrap.innerHTML = '<span class="v7-single-boss" style="--k1:' + c.c1 + ';--k2:' + c.c2 + '">' +
-        svgChar(c.id, { w: 118, cls: 'v7-svg-boss' }) +
+        charArt(c.id, {}) +
         '<i class="v7-boss-quote">' + esc(c.quote) + '</i></span>';
     }
     stageEl.appendChild(wrap);
@@ -2331,7 +2381,7 @@
       fxObserver = new MutationObserver(function () {
         if (atk.classList.contains('show')) {
           wrap.classList.add('attacking');
-          var bs = wrap.querySelector('.v7-svg');
+          var bs = wrap.querySelector('.v7-pose-wrap, .v7-svg');
           if (bs) poseHit(bs, bossPoseIx++);
           clearTimeout(wrap._atkT);
           wrap._atkT = setTimeout(function () { wrap.classList.remove('attacking'); }, 1300);
@@ -2559,50 +2609,115 @@
     var c = String(code || '').trim();
     if (/^UBM1\./.test(c)) return handleSyncCode(c, msgEl);
     if (c.toLowerCase() !== 'uvimun') return false;
-    var p = prog(); var v = p7();
+    var p = prog(); var v = savedV7();
     if (!p || !v) return false;
-    v.admin = true;
-    v.startersDone = true;
-    if (!v.starter.length) v.starter = [CHARACTERS[0].id, CHARACTERS[1].id];
-    v.starter.forEach(function (id) { v.chars[id] = true; });
-    v.awaken = v.awaken || {};
-    v.levels = v.levels || {};
-    CHARACTERS.forEach(function (ch) {
-      v.chars[ch.id] = true;
-      v.charSkin['uni_' + ch.id] = true;
-      v.charSkin['hanbok_' + ch.id] = true;
-      v.bossShape['bs_' + ch.id] = true;
-      v.levels[ch.id] = MAX_LEVEL;
-      v.awaken[ch.id] = true;   /* Uvimun awakens every character */
-    });
-    if (!v.charEq) v.charEq = CHARACTERS[0].id;
-    v.hidden = true;
-    v.bossClearedAll = true;
-    TITLES.forEach(function (t) { v.titles[t.id] = true; });
-    /* every skin in the engine's note list is owned now */
-    p.noteSkins = p.noteSkins || {};
-    ((api() && api().noteSkins) || []).forEach(function (s) { p.noteSkins[s.id] = true; });
-    p.noteSkinEq = 'taegeuk';
-    p.skins = p.skins || {};
-    ((api() && api().songs) || []).forEach(function (s) { p.skins[s.key] = true; });
-    p.effects = p.effects || {};
-    p.bossCleared = p.bossCleared || {};
-    for (var st = 1; st <= 11; st++) p.bossCleared[st] = true;
-    p.stats = p.stats || {};
-    p.stats.bossClears = 11;
-    p.gems = 999999999;
-    v.tokens = 9999;
-    v.tokenWeek = weekKey();
-    v.tokenBought = 0;
-    save();
+    activateUvimun();
     try { if (window.__rhythm && window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
     paintInfinity();
-    if (msgEl) { msgEl.textContent = '👑 Uvimun 코드 확인 · 모든 캐릭터·스킨·칭호·보스 해금 + 무한 보석'; msgEl.style.color = '#7cf0d4'; msgEl.style.display = 'block'; }
+    if (msgEl) {
+      msgEl.textContent = '👑 Uvimun 코드 확인 · 이번 실행에서만 모든 캐릭터·스킨·칭호·보스 해금 + 무한 보석 (앱을 끄면 원래 기록으로 돌아와요)';
+      msgEl.style.color = '#7cf0d4'; msgEl.style.display = 'block';
+    }
     renderChars(); refreshHomeBadges();
     if ($('#modalStarter') && $('#modalStarter').classList.contains('show')) closeModal('modalStarter');
     if ($('#modalRedeem')) closeModal('modalRedeem');
-    toast('👑 관리자 코드 Uvimun 적용! 모든 것이 해금되었습니다', 5000);
+    toast('👑 Uvimun 적용 · 이번 세션 한정! 앱을 끄면 원래 기록으로 돌아옵니다', 5200);
     return true;
+  }
+
+  /* ======================================================================
+     Uvimun · SESSION-ONLY admin overlay
+     ----------------------------------------------------------------------
+     window._uvmAdminSession lives only in this page's JS memory.  Nothing it
+     unlocks is written to the player's account (server) or to localStorage:
+       · unlocks live in window._uvmAdminView, a copy that p7() returns
+       · gems/skins/note skins/effects/boss clears are virtual views whose
+         getters give the real saved object back while the save is serialised
+       · RhythmSync.flush flips that switch for the duration of one save
+     So closing or reloading the app drops the unlock, and the player's real
+     progress (gems, characters, levels, titles…) is exactly as before.
+     ====================================================================== */
+  var uvmGemStore = null;
+  var uvmViews = {};
+  function adminSession() { return !!window._uvmAdminSession; }
+
+  function adminOverlayMap(p, key, fill) {
+    if (!p || uvmViews[key]) return;
+    var real = (p[key] && typeof p[key] === 'object') ? p[key] : (p[key] = {});
+    var view = {};
+    Object.keys(real).forEach(function (k) { view[k] = real[k]; });
+    fill(view);
+    uvmViews[key] = { real: real, view: view };
+    try {
+      Object.defineProperty(p, key, {
+        configurable: true, enumerable: true,
+        get: function () { return window._uvmGemSerializing ? uvmViews[key].real : uvmViews[key].view; },
+        set: function (v) { uvmViews[key].real = v; }
+      });
+    } catch (e) { delete uvmViews[key]; }
+  }
+
+  function installAdminOverlays(p) {
+    if (uvmGemStore) return;
+    uvmGemStore = { real: typeof p.gems === 'number' ? p.gems : 0 };
+    try {
+      Object.defineProperty(p, 'gems', {
+        configurable: true, enumerable: true,
+        get: function () { return window._uvmGemSerializing ? uvmGemStore.real : 999999999; },
+        set: function (v) { if (window._uvmGemSerializing) uvmGemStore.real = Math.max(0, Math.round(+v || 0)); }
+      });
+    } catch (e) { uvmGemStore = null; }
+    var E = api();
+    adminOverlayMap(p, 'noteSkins', function (o) {
+      ((E && E.noteSkins) || []).forEach(function (s) { o[s.id] = true; });
+      CHAR_NOTE_SKINS.concat([TAEGEUK_SKIN]).forEach(function (s) { o[s.id] = true; });
+    });
+    adminOverlayMap(p, 'skins', function (o) { ((E && E.songs) || []).forEach(function (s) { o[s.key] = true; }); });
+    adminOverlayMap(p, 'effects', function (o) {});
+    adminOverlayMap(p, 'bossCleared', function (o) { for (var st = 1; st <= 11; st++) o[st] = true; });
+  }
+
+  function hookAdminSave() {
+    var S = window.RhythmSync;
+    if (!S || S.__uvmHooked) return;
+    S.__uvmHooked = true;
+    var flush = S.flush;
+    S.flush = function (force) {
+      window._uvmGemSerializing = true;
+      try { return flush.call(this, force); }
+      finally { window._uvmGemSerializing = false; }
+    };
+  }
+
+  function activateUvimun() {
+    var p = prog();
+    if (!p) return null;
+    var view = JSON.parse(JSON.stringify(savedV7()));
+    fillV7(view);
+    view.admin = true;
+    view.startersDone = true;
+    if (!view.starter || !view.starter.length) view.starter = [CHARACTERS[0].id, CHARACTERS[1].id];
+    view.starter.forEach(function (id) { view.chars[id] = true; });
+    CHARACTERS.forEach(function (ch) {
+      view.chars[ch.id] = true;
+      view.charSkin['uni_' + ch.id] = true;
+      view.charSkin['hanbok_' + ch.id] = true;
+      view.bossShape['bs_' + ch.id] = true;
+      view.levels[ch.id] = MAX_LEVEL;
+      view.awaken[ch.id] = true;
+    });
+    if (!view.charEq || !CHAR_BY_ID[view.charEq]) view.charEq = CHARACTERS[0].id;
+    view.hidden = true;
+    view.bossClearedAll = true;
+    TITLES.forEach(function (t) { view.titles[t.id] = true; });
+    view.tokens = 9999;
+    view.tokenWeek = weekKey();
+    view.tokenBought = 0;
+    window._uvmAdminView = view;
+    window._uvmAdminSession = true;
+    installAdminOverlays(p);
+    hookAdminSave();
+    return view;
   }
   var infTimer = 0;
   function paintInfinity() {
@@ -2618,6 +2733,565 @@
           .forEach(function (id) { var el = document.getElementById(id); if (el && el.textContent !== '∞') el.textContent = '∞'; });
       }, 700);
     }
+  }
+
+  /* ======================================================================
+     THEMES · 7 animated presets + prompt-built custom theme
+     ----------------------------------------------------------------------
+     A theme paints the app background (one canvas behind the screens) and
+     the gameplay stage backdrop (app.js calls paintStage).  Everything is
+     generated locally — no network, so it works the same inside the APK.
+     ====================================================================== */
+  var THEMES = [
+    { id: 'night', name: '밤하늘', emoji: '🌙', kind: 'night', c1: '#050a22', c2: '#182a6b', glow: '#8fb4ff', accent: '#ffe066', tag: '유성 · 달빛' },
+    { id: 'space', name: '우주', emoji: '🌌', kind: 'space', c1: '#07030f', c2: '#2a0a4a', glow: '#c08bff', accent: '#7cf0d4', tag: '성운 · 은하' },
+    { id: 'ocean', name: '바다', emoji: '🌊', kind: 'ocean', c1: '#031a2a', c2: '#0a6a7a', glow: '#5de0ff', accent: '#9dfff0', tag: '파도 · 물방울' },
+    { id: 'autumn', name: '가을', emoji: '🍁', kind: 'autumn', c1: '#2a1206', c2: '#8a3d12', glow: '#ffb86b', accent: '#ffd166', tag: '낙엽 · 노을' },
+    { id: 'spring', name: '봄', emoji: '🌸', kind: 'spring', c1: '#2a1024', c2: '#b05a8e', glow: '#ffb3d9', accent: '#fff0f6', tag: '벚꽃 · 바람' },
+    { id: 'summer', name: '여름', emoji: '☀️', kind: 'summer', c1: '#052a2a', c2: '#0b8f8a', glow: '#7cffe0', accent: '#fff6a8', tag: '햇살 · 파도' },
+    { id: 'winter', name: '겨울', emoji: '❄️', kind: 'winter', c1: '#06101f', c2: '#1d3f6b', glow: '#9ef0ff', accent: '#ffffff', tag: '오로라 · 눈' }
+  ];
+  var THEME_KINDS = {
+    '비': 'rain', rain: 'rain', 폭우: 'rain', 장마: 'rain', 소나기: 'rain',
+    '눈': 'snow', snow: 'snow', 겨울: 'snow', 얼음: 'snow', 크리스마스: 'snow',
+    '벚꽃': 'spring', '꽃': 'spring', sakura: 'spring', blossom: 'spring', '봄': 'spring',
+    '불꽃': 'sparks', '불': 'sparks', fire: 'sparks', spark: 'sparks', '축제': 'sparks', '폭죽': 'sparks',
+    '숲': 'fireflies', '반딧불': 'fireflies', forest: 'fireflies', firefly: 'fireflies', '자연': 'fireflies',
+    '바다': 'ocean', '파도': 'ocean', ocean: 'ocean', sea: 'ocean', '물': 'ocean', '해변': 'ocean',
+    '은하': 'space', '우주': 'space', galaxy: 'space', space: 'space', nebula: 'space', '성운': 'space',
+    '네온': 'neon', '사이버': 'neon', cyberpunk: 'neon', neon: 'neon', '도시': 'neon', city: 'neon', '글리치': 'neon',
+    '가을': 'autumn', '단풍': 'autumn', '낙엽': 'autumn', autumn: 'autumn', maple: 'autumn',
+    '여름': 'summer', '태양': 'summer', sun: 'summer', '해': 'summer',
+    '밤': 'night', '달': 'night', night: 'night', moon: 'night', '별': 'night', star: 'night'
+  };
+  var THEME_KEYWORDS = Object.keys(THEME_KINDS);
+
+  function themeHash(str) {
+    var h = 2166136261;
+    str = String(str || '');
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function hsl(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    return 'hsl(' + Math.round(h) + ' ' + Math.round(s) + '% ' + Math.round(l) + '%)';
+  }
+  function buildCustomTheme(prompt) {
+    var text = String(prompt || '').trim().slice(0, 60);
+    var low = text.toLowerCase();
+    var kind = '', hits = 0;
+    THEME_KEYWORDS.forEach(function (k) {
+      var kk = k.toLowerCase();
+      if (low.indexOf(kk) >= 0) { hits++; if (!kind || kk.length > 1) kind = THEME_KINDS[k]; }
+    });
+    if (!kind) kind = 'stars';
+    var h = themeHash('uvm-theme:' + low);
+    var hue = h % 360;
+    /* a keyword nudges the palette toward its mood, the hash keeps every
+       prompt distinct even when no keyword is recognised */
+    var bias = { rain: 205, snow: 200, spring: 330, sparks: 28, fireflies: 90, ocean: 190,
+      space: 275, neon: 300, autumn: 24, summer: 165, night: 230, stars: hue }[kind];
+    hue = Math.round(bias + ((h >> 8) % 40) - 20);
+    var sat = 55 + (h >> 16) % 30;
+    return {
+      id: 'custom', custom: true, prompt: text, kind: kind, hits: hits,
+      name: text ? (text.length > 12 ? text.slice(0, 12) + '…' : text) : '나만의 테마',
+      emoji: kind === 'rain' ? '🌧' : kind === 'snow' ? '❄️' : kind === 'spring' ? '🌸'
+        : kind === 'sparks' ? '🎆' : kind === 'fireflies' ? '✨' : kind === 'ocean' ? '🌊'
+        : kind === 'space' ? '🌌' : kind === 'neon' ? '⚡' : kind === 'autumn' ? '🍁'
+        : kind === 'summer' ? '☀️' : kind === 'night' ? '🌙' : '🪄',
+      c1: hsl(hue, Math.min(70, sat), 7),
+      c2: hsl(hue + 38, Math.min(80, sat + 12), 22),
+      glow: hsl(hue + 18, 92, 68),
+      accent: hsl(hue + 168, 92, 70),
+      tag: '프롬프트 테마'
+    };
+  }
+
+  var themeState;
+  function savedTheme() {
+    var p = prog();
+    var t = p && p.theme;
+    if (!t || typeof t !== 'object') return null;
+    if (t.prompt) return buildCustomTheme(t.prompt);
+    return THEMES.filter(function (x) { return x.id === t.id; })[0] || null;
+  }
+  function currentTheme() {
+    if (themeState === undefined) themeState = savedTheme();
+    return themeState;
+  }
+  function colorA(hex, a) {
+    var v = String(hex || '').trim();
+    var r, g, b;
+    if (v.charAt(0) === '#') {
+      if (v.length === 4) { r = parseInt(v[1] + v[1], 16); g = parseInt(v[2] + v[2], 16); b = parseInt(v[3] + v[3], 16); }
+      else { r = parseInt(v.slice(1, 3), 16); g = parseInt(v.slice(3, 5), 16); b = parseInt(v.slice(5, 7), 16); }
+      return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+    }
+    var m = v.match(/hsl\(\s*([\d.]+)[ ,]+([\d.]+)%[ ,]+([\d.]+)%/);
+    if (m) return 'hsla(' + m[1] + ',' + m[2] + '%,' + m[3] + '%,' + a + ')';
+    return 'rgba(140,160,255,' + a + ')';
+  }
+
+  var themeParticleCache = {};
+  function themeParticles(th, n) {
+    var key = th.id + '|' + th.kind + '|' + (th.prompt || '') + '|' + n;
+    if (themeParticleCache[key]) return themeParticleCache[key];
+    var s = themeHash(key) || 7;
+    var rnd = function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      out.push({ x: rnd(), y: rnd(), z: 0.25 + rnd() * 0.75, r: rnd(), p: rnd() * Math.PI * 2, s: rnd() });
+    }
+    themeParticleCache[key] = out;
+    return out;
+  }
+
+  /* draws the theme into any 2D context (home canvas or the stage canvas) */
+  function paintTheme(ctx, W, H, t, opts) {
+    if (!ctx || !W || !H) return false;
+    var th = (opts && opts.theme) || currentTheme();
+    if (!th) return false;
+    var stage = !!(opts && opts.stage);
+    t = t || 0;
+    var g = ctx.createLinearGradient(0, 0, W * 0.2, H);
+    g.addColorStop(0, th.c1);
+    g.addColorStop(0.55, th.c2);
+    g.addColorStop(1, th.c1);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    var rg = ctx.createRadialGradient(W * 0.5, H * 0.2, 8, W * 0.5, H * 0.2, H * 0.95);
+    rg.addColorStop(0, colorA(th.glow, stage ? 0.16 : 0.26));
+    rg.addColorStop(1, colorA(th.glow, 0));
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+    var k = th.kind, i, p, n;
+
+    if (k === 'night' || k === 'stars' || k === 'space' || k === 'galaxy') {
+      if (k !== 'stars') {
+        for (i = 0; i < 3; i++) {
+          var nb = themeParticles(th, 5)[i];
+          var nx = nb.x * W, ny = (0.15 + nb.y * 0.6) * H, nr = (0.35 + nb.z * 0.5) * Math.min(W, H);
+          var ng = ctx.createRadialGradient(nx, ny, 2, nx, ny, nr);
+          ng.addColorStop(0, colorA(i % 2 ? th.accent : th.glow, 0.18));
+          ng.addColorStop(1, colorA(th.glow, 0));
+          ctx.fillStyle = ng;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+      n = themeParticles(th, stage ? 42 : 70);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        var tw = 0.35 + 0.65 * Math.abs(Math.sin(t * (0.6 + p.z) + p.p));
+        ctx.globalAlpha = tw * (0.35 + p.z * 0.65);
+        ctx.fillStyle = p.s > 0.82 ? th.accent : '#ffffff';
+        var rad = (0.55 + p.z * 1.15) * (W / 380) * (stage ? 0.85 : 1);
+        ctx.beginPath();
+        ctx.arc(p.x * W, ((p.y + t * 0.004 * p.z) % 1) * H, Math.max(0.6, rad), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      var cyc = (t % 5.5) / 5.5;
+      if (cyc < 0.28) {
+        var q = cyc / 0.28;
+        var sx = W * (0.72 - q * 0.5), sy = H * (0.06 + q * 0.22);
+        var lg = ctx.createLinearGradient(sx, sy, sx + W * 0.22, sy + H * 0.14);
+        lg.addColorStop(0, 'rgba(255,255,255,.85)');
+        lg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.strokeStyle = lg;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + W * 0.22, sy + H * 0.14);
+        ctx.stroke();
+      }
+      if (k === 'night') {
+        ctx.globalAlpha = 0.85;
+        var mg = ctx.createRadialGradient(W * 0.82, H * 0.11, 2, W * 0.82, H * 0.11, W * 0.09);
+        mg.addColorStop(0, 'rgba(255,252,232,.95)');
+        mg.addColorStop(1, 'rgba(255,252,232,0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(W * 0.82, H * 0.11, W * 0.09, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    } else if (k === 'ocean') {
+      for (i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (var wx = 0; wx <= W; wx += 12) {
+          ctx.lineTo(wx, H * (0.52 + i * 0.12) + Math.sin(wx * 0.012 + t * (0.55 + i * 0.16) + i) * (10 + i * 5));
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fillStyle = colorA(i % 2 ? th.glow : th.accent, 0.07 + i * 0.03);
+        ctx.fill();
+      }
+      n = themeParticles(th, 34);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        var by = (1 - ((p.y + t * 0.05 * p.z) % 1)) * H;
+        ctx.globalAlpha = 0.5 * p.z;
+        ctx.strokeStyle = th.accent;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(p.x * W + Math.sin(t + p.p) * 6, by, 2 + p.s * 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    } else if (k === 'autumn') {
+      n = themeParticles(th, 40);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        var ay = ((p.y + t * (0.05 + p.z * 0.05)) % 1) * H;
+        var ax = p.x * W + Math.sin(t * 0.7 + p.p) * 26;
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(t * (0.6 + p.z) + p.p);
+        ctx.globalAlpha = 0.55 + p.z * 0.35;
+        ctx.fillStyle = p.s > 0.6 ? th.accent : th.glow;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5 + p.s * 5, 2.4 + p.s * 2.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    } else if (k === 'spring') {
+      n = themeParticles(th, 46);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        var py = ((p.y + t * (0.04 + p.z * 0.04)) % 1) * H;
+        var px = p.x * W + Math.sin(t * 0.6 + p.p) * 34;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(t * 0.8 + p.p);
+        ctx.globalAlpha = 0.45 + p.z * 0.4;
+        ctx.fillStyle = p.s > 0.5 ? th.accent : th.glow;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5 + p.s * 4, 3 + p.s * 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    } else if (k === 'summer') {
+      ctx.save();
+      ctx.translate(W * 0.5, -H * 0.05);
+      for (i = 0; i < 7; i++) {
+        ctx.rotate((Math.PI * 2) / 7 + Math.sin(t * 0.15) * 0.06);
+        ctx.fillStyle = colorA(th.accent, 0.035 + 0.02 * Math.sin(t + i));
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(W * 0.9, -W * 0.06);
+        ctx.lineTo(W * 0.9, W * 0.06);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      n = themeParticles(th, 30);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        ctx.globalAlpha = 0.25 + 0.55 * Math.abs(Math.sin(t * 1.4 + p.p));
+        ctx.fillStyle = th.accent;
+        ctx.beginPath();
+        ctx.arc(p.x * W, p.y * H * 0.8, 1 + p.z * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (k === 'winter') {
+      for (i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, H * 0.2);
+        for (var ax2 = 0; ax2 <= W; ax2 += 14) {
+          ctx.lineTo(ax2, H * (0.18 + i * 0.07) + Math.sin(ax2 * 0.01 + t * 0.5 + i * 2) * (18 + i * 6));
+        }
+        ctx.lineTo(W, 0);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        ctx.fillStyle = colorA(i % 2 ? th.accent : th.glow, 0.10);
+        ctx.fill();
+      }
+      n = themeParticles(th, 46);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        var sy2 = ((p.y + t * (0.03 + p.z * 0.045)) % 1) * H;
+        var sx2 = p.x * W + Math.sin(t * 0.5 + p.p) * 18;
+        ctx.globalAlpha = 0.35 + p.z * 0.55;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(sx2, sy2, 0.9 + p.z * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (k === 'rain') {
+      n = themeParticles(th, 60);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        var ry2 = ((p.y + t * (0.5 + p.z * 0.5)) % 1) * H;
+        var rx2 = (p.x * W + ry2 * 0.12) % W;
+        ctx.globalAlpha = 0.22 + p.z * 0.4;
+        ctx.strokeStyle = p.s > 0.7 ? th.accent : th.glow;
+        ctx.lineWidth = 0.8 + p.z;
+        ctx.beginPath();
+        ctx.moveTo(rx2, ry2);
+        ctx.lineTo(rx2 - 4, ry2 + 12 + p.z * 12);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    } else if (k === 'snow') {
+      n = themeParticles(th, 50);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        var ny2 = ((p.y + t * (0.03 + p.z * 0.04)) % 1) * H;
+        var nx2 = p.x * W + Math.sin(t * 0.6 + p.p) * 20;
+        ctx.globalAlpha = 0.3 + p.z * 0.6;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(nx2, ny2, 0.8 + p.z * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (k === 'sparks') {
+      n = themeParticles(th, 34);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        var sp = (t * (0.25 + p.z * 0.4) + p.r) % 1;
+        var fx = p.x * W + Math.sin(p.p + t) * 14;
+        var fy = H * (0.78 - sp * 0.62) + Math.cos(p.p * 2 + t * 1.4) * 10;
+        ctx.globalAlpha = (1 - sp) * 0.9;
+        ctx.fillStyle = p.s > 0.5 ? th.accent : th.glow;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 1.2 + p.z * 2.6 * (1 - sp), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (k === 'fireflies') {
+      n = themeParticles(th, 30);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        var fxx = p.x * W + Math.sin(t * 0.4 + p.p) * 40;
+        var fyy = p.y * H + Math.cos(t * 0.33 + p.p * 2) * 30;
+        var glowA = 0.35 + 0.5 * Math.abs(Math.sin(t * 1.1 + p.p));
+        var fg = ctx.createRadialGradient(fxx, fyy, 0, fxx, fyy, 9 + p.z * 10);
+        fg.addColorStop(0, colorA(th.accent, glowA));
+        fg.addColorStop(1, colorA(th.accent, 0));
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(fxx, fyy, 12 + p.z * 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (k === 'neon') {
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = th.glow;
+      ctx.lineWidth = 1;
+      var horizon = H * 0.62;
+      for (i = 0; i <= 16; i++) {
+        var lx = (i / 16) * W;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 + (lx - W / 2) * 0.16, horizon);
+        ctx.lineTo(lx, H);
+        ctx.stroke();
+      }
+      for (i = 0; i < 7; i++) {
+        var ly = horizon + Math.pow(i / 7, 1.7) * (H - horizon) + ((t * 12) % ((H - horizon) / 7));
+        ctx.beginPath();
+        ctx.moveTo(0, ly);
+        ctx.lineTo(W, ly);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      var ng2 = ctx.createLinearGradient(0, horizon, 0, H);
+      ng2.addColorStop(0, colorA(th.accent, 0.16));
+      ng2.addColorStop(1, colorA(th.glow, 0));
+      ctx.fillStyle = ng2;
+      ctx.fillRect(0, horizon, W, H - horizon);
+    } else {
+      n = themeParticles(th, 44);
+      for (i = 0; i < n.length; i++) {
+        p = n[i];
+        ctx.globalAlpha = 0.2 + 0.55 * Math.abs(Math.sin(t * (0.5 + p.z) + p.p));
+        ctx.fillStyle = p.s > 0.5 ? th.accent : th.glow;
+        ctx.beginPath();
+        ctx.arc(p.x * W, ((p.y + t * 0.01 * p.z) % 1) * H, 1 + p.z * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    if (stage) {
+      /* a quiet darkening band keeps every note readable on the stage */
+      var dg = ctx.createLinearGradient(0, 0, 0, H);
+      dg.addColorStop(0, 'rgba(4,6,14,.30)');
+      dg.addColorStop(0.55, 'rgba(4,6,14,.46)');
+      dg.addColorStop(1, 'rgba(4,6,14,.30)');
+      ctx.fillStyle = dg;
+      ctx.fillRect(0, 0, W, H);
+    }
+    return true;
+  }
+
+  /* ---------- the app background canvas ---------- */
+  var themeCv = null, themeCtx = null, themeRaf = 0, themeT0 = 0, themeDpr = 1;
+  function themeCanvas() {
+    if (themeCv && themeCv.isConnected) return themeCv;
+    var app = document.getElementById('app');
+    if (!app) return null;
+    var wrap = document.getElementById('v7ThemeBg');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'v7ThemeBg';
+      wrap.setAttribute('aria-hidden', 'true');
+      wrap.innerHTML = '<canvas id="v7ThemeCanvas"></canvas>';
+      app.insertBefore(wrap, app.firstChild);
+    }
+    themeCv = wrap.querySelector('canvas');
+    themeCtx = themeCv.getContext('2d');
+    return themeCv;
+  }
+  function sizeThemeCanvas() {
+    if (!themeCv) return;
+    var app = document.getElementById('app');
+    themeDpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = (app && app.clientWidth) || window.innerWidth;
+    var h = (app && app.clientHeight) || window.innerHeight;
+    themeCv.width = Math.round(w * themeDpr);
+    themeCv.height = Math.round(h * themeDpr);
+    themeCv.style.width = w + 'px';
+    themeCv.style.height = h + 'px';
+  }
+  function themeLoop(ts) {
+    var th = currentTheme();
+    if (!th) { themeRaf = 0; return; }
+    if (!themeCv) { themeRaf = 0; return; }
+    if (!themeT0) themeT0 = ts;
+    var t = (ts - themeT0) / 1000;
+    themeCtx.setTransform(themeDpr, 0, 0, themeDpr, 0, 0);
+    paintTheme(themeCtx, themeCv.width / themeDpr, themeCv.height / themeDpr, t, { theme: th });
+    themeRaf = requestAnimationFrame(themeLoop);
+  }
+  function startThemeBg() {
+    var th = currentTheme();
+    var wrap = document.getElementById('v7ThemeBg');
+    if (!th) { if (wrap) wrap.style.display = 'none'; document.documentElement.classList.remove('v7-themed'); return; }
+    if (!themeCanvas()) return;
+    var w = document.getElementById('v7ThemeBg');
+    if (w) w.style.display = 'block';
+    document.documentElement.classList.add('v7-themed');
+    document.documentElement.style.setProperty('--v7theme-glow', th.glow);
+    sizeThemeCanvas();
+    if (!themeRaf) themeRaf = requestAnimationFrame(themeLoop);
+  }
+  function applyThemeChoice(choice) {
+    var p = prog();
+    if (!p) return;
+    if (!choice) { p.theme = null; }
+    else if (choice.prompt) { p.theme = { id: 'custom', prompt: choice.prompt, at: Date.now() }; }
+    else { p.theme = { id: choice.id, at: Date.now() }; }
+    themeState = undefined;
+    save();
+    startThemeBg();
+  }
+
+  /* ---------- theme picker UI ---------- */
+  function themeCard(th, active, none) {
+    var sw = none ? 'linear-gradient(140deg,#0b0e1a,#1a1f34)' : 'linear-gradient(150deg,' + th.c1 + ',' + th.c2 + ' 62%,' + th.glow + ')';
+    return '<button type="button" class="v7themecard' + (active ? ' on' : '') + '" data-theme="' + (none ? '' : (th.custom ? 'custom' : th.id)) + '" style="--k1:' + (none ? '#3a4266' : th.glow) + '">' +
+      '<span class="v7themesw" style="background:' + sw + '">' + (none ? '🌑' : th.emoji) + '</span>' +
+      '<b>' + esc(none ? '기본 다크' : th.name) + '</b>' +
+      '<small>' + esc(none ? '테마 없음' : (th.tag || '')) + '</small>' +
+      (active ? '<i class="v7themeon">적용 중</i>' : '') + '</button>';
+  }
+  function renderThemePicker() {
+    var grid = document.getElementById('v7ThemeGrid');
+    if (!grid) return;
+    var th = currentTheme();
+    var html = themeCard(null, !th, true);
+    THEMES.forEach(function (t) { html += themeCard(t, !!th && !th.custom && th.id === t.id, false); });
+    var p = prog();
+    var custom = p && p.theme && p.theme.prompt ? buildCustomTheme(p.theme.prompt) : null;
+    if (custom) html += themeCard(custom, !!th && th.custom, false);
+    grid.innerHTML = html;
+    Array.prototype.forEach.call(grid.querySelectorAll('.v7themecard'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-theme');
+        if (!id) { applyThemeChoice(null); toast('기본 다크 테마로 돌아갔어요'); }
+        else if (id === 'custom') { applyThemeChoice({ prompt: (prog().theme || {}).prompt }); toast('🪄 나만의 테마 적용'); }
+        else {
+          var t = THEMES.filter(function (x) { return x.id === id; })[0];
+          applyThemeChoice(t);
+          toast(t.emoji + ' ' + t.name + ' 테마 적용!');
+        }
+        renderThemePicker();
+      });
+    });
+  }
+  var themeHits = 0;
+  function makeThemeFromPrompt() {
+    var inp = document.getElementById('v7ThemePrompt');
+    var msg = document.getElementById('v7ThemeMsg');
+    var text = (inp && inp.value || '').trim();
+    if (text.length < 1) {
+      if (msg) { msg.textContent = '테마로 만들 문장을 적어 주세요'; msg.style.color = '#ff8fa8'; }
+      if (inp) inp.focus();
+      return;
+    }
+    var th = buildCustomTheme(text);
+    applyThemeChoice({ prompt: text });
+    themeHits++;
+    if (msg) {
+      msg.textContent = th.emoji + ' 「' + th.name + '」 완성! ' + (th.hits ? '키워드 ' + th.hits + '개를 읽었어요' : '색을 새로 계산했어요') + ' · 바로 적용됐어요';
+      msg.style.color = '#7cf0d4';
+    }
+    if (inp) inp.value = '';
+    renderThemePicker();
+    toast('🪄 「' + th.name + '」 테마 적용!', 3600);
+  }
+  function injectThemes() {
+    if (document.getElementById('modalThemes')) return;
+    var d = document.createElement('div');
+    d.id = 'modalThemes';
+    d.className = 'modal v7modal';
+    d.innerHTML = '<div class="sheet wide">' +
+      '<h3>🎨 테마 꾸미기</h3>' +
+      '<p class="sub">홈 배경과 게임 무대가 함께 바뀌어요 · 노트 판정선과 노트는 그대로 잘 보여요</p>' +
+      '<div class="v7themegrid" id="v7ThemeGrid"></div>' +
+      '<div class="v7themebuild">' +
+        '<label for="v7ThemePrompt">🪄 프롬프트로 나만의 테마 만들기</label>' +
+        '<div class="v7themebuild-row">' +
+          '<input id="v7ThemePrompt" type="text" maxlength="60" autocomplete="off" placeholder="예: 네온 사이버펑크 비, 보라색 은하수, 숲속 반딧불이, 불꽃 축제">' +
+          '<button id="v7ThemeMake" class="btn primary" type="button">만들기</button>' +
+        '</div>' +
+        '<p class="v7themehint" id="v7ThemeMsg">어떤 문장이든 색과 입자로 바꿔 드려요 · 오프라인에서도 동작해요</p>' +
+      '</div>' +
+      '<button class="btn close" id="v7ThemeClose" type="button">닫기</button>' +
+      '</div>';
+    document.body.appendChild(d);
+    document.getElementById('v7ThemeClose').addEventListener('click', function () { closeModal('modalThemes'); });
+    document.getElementById('v7ThemeMake').addEventListener('click', makeThemeFromPrompt);
+    document.getElementById('v7ThemePrompt').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); makeThemeFromPrompt(); }
+    });
+  }
+  function openThemes() {
+    injectThemes();
+    renderThemePicker();
+    var msg = document.getElementById('v7ThemeMsg');
+    if (msg && themeHits === 0) { msg.textContent = '어떤 문장이든 색과 입자로 바꿔 드려요 · 오프라인에서도 동작해요'; msg.style.color = ''; }
+    openModal('modalThemes');
+  }
+  function bindThemes() {
+    var tile = document.getElementById('btnThemes');
+    if (tile && !tile.__v7theme) {
+      tile.__v7theme = true;
+      tile.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openThemes();
+      }, true);
+    }
+    window.addEventListener('resize', function () { if (currentTheme()) sizeThemeCanvas(); });
+    if (document.visibilityState === 'visible') startThemeBg();
   }
 
   /* ======================================================================
@@ -2719,6 +3393,9 @@
       }).observe(gs, { attributes: true, attributeFilter: ['class'] });
     }
     loadEvents();
+    injectThemes();
+    bindThemes();
+    startThemeBg();
     var tries = 0;
     (function waitEngine() {
       tries++;
@@ -2780,6 +3457,10 @@
     suppressCanvasBoss: suppressCanvasBoss,
     decorateBossGrid: decorateBossGrid,
     handleCode: handleCode,
+    paintStage: function (ctx, w, h, t) { try { return paintTheme(ctx, w, h, t, { stage: true }); } catch (e) { return false; } },
+    paintHome: function (ctx, w, h, t) { try { return paintTheme(ctx, w, h, t, {}); } catch (e) { return false; } },
+    theme: currentTheme,
+    openThemes: openThemes,
     scoreMul: scoreMul,
     holdMul: holdMul,
     bossMul: bossMul,

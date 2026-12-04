@@ -1558,6 +1558,7 @@
     return clamp(Math.floor((cx - r.left) / (r.width / 4)), 0, 3);
   }
   function tryHit(lane) {
+    if (!G.playStarted) return;
     const t = G.time;
     const arr = G.laneNotes[lane];
     let best = null, bestAbs = 1e9;
@@ -1825,7 +1826,29 @@
     show('game');
     layout();
 
-    let started = false;
+    /* v7.4: nothing may play or fall until the countdown ends. The clock sits
+       at -1 and draw() leaves every note out until G.playStarted is set, so
+       the stage is empty under the 3·2·1·GO overlay. */
+    G.playStarted = false;
+    G.time = -1;
+    G.drawnNotes = 0;
+    G.startPerf = perfNow();
+    G.raf = requestAnimationFrame(loop);
+    try { if (window.__v7 && window.__v7.onGameStart) window.__v7.onGameStart(G, song, opts || {}); } catch (e) {}
+    runCountdown(() => {
+      if (!G.active || G.finished || G.song !== song) return;
+      G.startPerf = perfNow();
+      G.scrollT = undefined;
+      G.playStarted = true;
+      G.time = 0;
+      startSongAudio(song);
+      if (G.mode === 'mp3') scheduleMp3Fallback();
+    });
+    return true;
+  }
+
+  /* the song starts only when the countdown is over */
+  function startSongAudio(song) {
     if (G.mode === 'mp3') {
       const sng = song, bpm0 = G.bpm;
       Mp3.onError = () => {
@@ -1833,25 +1856,18 @@
           fallbackToSynth(sng, bpm0, 'MP3 음원을 읽지 못해 신스 비트로 이어갑니다');
         }
       };
-      started = true;
       Mp3.play(sng, 0).then((ok) => {
         if (ok) return;
         if (G.active && !G.finished && G.song === sng && G.mode === 'mp3') {
           fallbackToSynth(sng, bpm0, 'MP3 음원을 시작하지 못해 신스 비트로 이어갑니다');
         }
       });
+      return;
     }
     if (G.mode === 'synth') {
-      started = Sound.play(song, G.bpm, 0);
-      if (!started) toast('오디오를 시작할 수 없어 무음으로 진행됩니다', 3000);
+      const ok = Sound.play(song, G.bpm, 0);
+      if (!ok) toast('오디오를 시작할 수 없어 무음으로 진행됩니다', 3000);
     }
-
-    G.startPerf = perfNow();
-    G.raf = requestAnimationFrame(loop);
-    runCountdown();
-    if (G.mode === 'mp3') scheduleMp3Fallback();
-    try { if (window.__v7 && window.__v7.onGameStart) window.__v7.onGameStart(G, song, opts || {}); } catch (e) {}
-    return true;
   }
 
   function scheduleMp3Fallback() {
@@ -1865,11 +1881,11 @@
   }
 
   let countTimers = [];
-  function runCountdown() {
+  function runCountdown(done) {
     countTimers.forEach(clearTimeout);
     countTimers = [];
     const big = document.getElementById('big');
-    if (!big) return;
+    if (!big) { if (done) done(); return; }
     big.className = 'big';
     ['3', '2', '1', 'GO!'].forEach((s, i) => {
       countTimers.push(setTimeout(() => {
@@ -1880,6 +1896,8 @@
       }, i * 560));
     });
     countTimers.push(setTimeout(() => big.classList.remove('show'), 4 * 560 + 350));
+    /* GO! has been on screen for one beat — gameplay starts right here */
+    if (done) countTimers.push(setTimeout(done, 3 * 560 + 420));
   }
 
   function fallbackToSynth(song, bpm, msg) {
@@ -2198,8 +2216,10 @@
     G.frame++;
 
     if (!G.paused) {
-      G.time = songTime();
-      update(dt);
+      if (G.playStarted) {
+        G.time = songTime();
+        update(dt);
+      }
     }
     decay(dt);
     draw(dt);
@@ -2365,6 +2385,9 @@
     }
 
     /* 배경 어둡기 (게임 설정) — 노트는 그대로 밝게 남는다 */
+    /* v7.4 theme backdrop (밤하늘 · 우주 · 바다 …) drawn under the notes */
+    try { if (window.__v7 && window.__v7.paintStage) window.__v7.paintStage(ctx2d, W, H, t, receptorY); } catch (e) {}
+
     if (settings.dim > 0.01) {
       ctx2d.fillStyle = 'rgba(0,0,0,' + settings.dim.toFixed(2) + ')';
       ctx2d.fillRect(0, 0, W, H);
@@ -2471,7 +2494,8 @@
     G.scrollDist = (G.scrollDist || 0) + Math.max(0, t - G.scrollT) * pxPerSec;
     G.scrollT = t;
 
-    if (G.boss && G.boss.data && G.boss.data.calls) {
+    G.drawnNotes = 0;
+    if (G.playStarted && G.boss && G.boss.data && G.boss.data.calls) {
       const calls = G.boss.data.calls;
       const bw = laneW * 0.62 * (settings.noteSize || 1);
       const bh = 20;
@@ -2501,7 +2525,7 @@
     }
 
     G.holdDraws = 0;
-    for (let i = 0; i < G.notes.length; i++) {
+    for (let i = 0; G.playStarted && i < G.notes.length; i++) {
       const n = G.notes[i];
       if (n.state === 3 || n.state === 4) continue;
       const dt2 = n.t - t;
@@ -2511,6 +2535,7 @@
          the player was still holding. Keep it while the tail is on screen. */
       const tail = n.t + (n.hold || 0);
       if (tail < t - 0.35) continue;
+      G.drawnNotes++;
       drawNote(n, t, pxPerSec);
     }
 
