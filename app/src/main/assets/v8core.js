@@ -1,5 +1,5 @@
 /* =========================================================================
-   Uvimmuwan beat · v8.0 core
+   Uvimmuwan beat · v8.1 core
    ---------------------------------------------------------------------------
    Season pass (Lv.1–100 + 특수 회원권), the deterministic 3-week Saturday
    maintenance window, 4-week character waves / 5-week map waves, the 150-floor
@@ -12,7 +12,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '8.0';
+  var VERSION = '8.1';
   window.UBM_VERSION = VERSION;
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -640,19 +640,34 @@
   function applyBaseSpeed(diff) {
     var E = api(); if (!E) return 0;
     var s = baseSpeedOf(diff);
-    if (E.setSpeed) E.setSpeed(s);
+    /* v8.1: the engine owns the setting now — it writes the difficulty, the
+       speed, the HUD badge and the slider in one go (EASY 1 · NORMAL 2 ·
+       DIFFICULT 3 · CRAZY 5) */
+    if (E.applyDiffSpeed) { E.applyDiffSpeed(diff); speedAuto = true; return s; }
+    if (E.setSpeed) E.setSpeed(s, null, true);
     else E.settings.speed = s;
     speedAuto = true;
     if (E.saveSettings) E.saveSettings();
     return s;
   }
-  function markSpeedCustom() { speedAuto = false; }
+  function markSpeedCustom() {
+    var E = api();
+    if (E && E.markSpeedCustom) E.markSpeedCustom();
+    else if (E) { E.settings.speedAuto = false; if (E.saveSettings) E.saveSettings(); }
+    speedAuto = false;
+  }
+  function speedAutoOn() {
+    var E = api();
+    if (E && E.settings && typeof E.settings.speedAuto === 'boolean') return E.settings.speedAuto;
+    return speedAuto;
+  }
   function speedState() {
     var E = api();
-    return { diff: E ? E.settings.diff : 'normal', speed: E ? E.settings.speed : 1, auto: speedAuto, base: DIFF_SPEED };
+    return { diff: E ? E.settings.diff : 'normal', speed: E ? E.settings.speed : 1,
+      auto: speedAutoOn(), base: DIFF_SPEED };
   }
   function ensureBaseForStart(diff) {
-    if (!speedAuto) return false;
+    if (!speedAutoOn()) return false;
     return applyBaseSpeed(diff) > 0;
   }
 
@@ -987,6 +1002,10 @@
         haveHan[id] = true;
         V.hanbokSkins.push({ id: id, name: c.name + ' · 한복', rarity: 'legend', char: c.id, c1: c.c1, c2: c.c2, desc: c.name + ' 한복 스킨' });
       });
+    }
+    /* v8.1 — four signature stage actions for every character (male/female) */
+    if (window.__V7Actions && window.__V7Actions.assignAll) {
+      try { window.__V7Actions.assignAll(); } catch (e) {}
     }
     /* dialogue for every new character */
     addCharacterLines();

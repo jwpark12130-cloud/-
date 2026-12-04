@@ -67,6 +67,14 @@
   };
   const DIFF_ORDER = ['easy', 'normal', 'difficult', 'crazy'];
 
+  /* v8.1 — difficulty default note speed.
+     EASY 1x · NORMAL 2x · DIFFICULT 3x · CRAZY 5x.  While settings.speedAuto
+     is on (the default) the speed follows the chosen difficulty and an old
+     saved 1.0x never wins over NORMAL/DIFFICULT/CRAZY.  Tapping −/＋ or the
+     slider marks the speed custom, and only then is it kept as-is. */
+  const DIFF_BASE_SPEED = { easy: 1, normal: 2, difficult: 3, crazy: 5 };
+  function baseSpeedOf(diff) { return DIFF_BASE_SPEED[diff] || 1; }
+
   const NOTE_MODES = {
     melody: { key: 'melody', label: '멜로디', long: '멜로디 모드', icon: '🎼' },
     lyric:  { key: 'lyric',  label: '가사',   long: '가사 모드',  icon: '🎤' }
@@ -226,7 +234,7 @@
 
   const settings = {
     diff: 'normal', note: 'melody', play: 'solo', rival: 1,
-    bpmTune: 0, offset: 0, speed: 1.0, volume: 0.8,
+    bpmTune: 0, offset: 0, speed: 1.0, speedAuto: true, volume: 0.8,
     sfx: 0.85, dim: 0.18, noteSize: 1, laneGuide: true,
     particles: true, voice: true, items: false
   };
@@ -297,11 +305,16 @@
     if (typeof s.laneGuide === 'boolean') settings.laneGuide = s.laneGuide;
     if (typeof s.particles === 'boolean') settings.particles = s.particles;
     if (typeof s.voice === 'boolean') settings.voice = s.voice;
+    /* v8.1: an older blob (no speedAuto) follows the difficulty again, so a
+       saved 1.0x can no longer override NORMAL 2x / DIFFICULT 3x / CRAZY 5x */
+    if (typeof s.speedAuto === 'boolean') settings.speedAuto = s.speedAuto;
+    if (settings.speedAuto) settings.speed = baseSpeedOf(settings.diff);
   })();
   function saveSettings() {
     const payload = {
       diff: settings.diff, note: settings.note, play: settings.play, rival: settings.rival,
       bpmTune: settings.bpmTune, offset: settings.offset, speed: settings.speed, volume: settings.volume,
+      speedAuto: settings.speedAuto !== false,
       sfx: settings.sfx, dim: settings.dim, noteSize: settings.noteSize, laneGuide: settings.laneGuide,
       items: !!settings.items, particles: settings.particles !== false, voice: settings.voice !== false
     };
@@ -581,9 +594,10 @@
     if (r2 && Math.abs(parseFloat(r2.value) - settings.speed) > 0.001) r2.value = String(settings.speed);
   }
 
-  function setSpeed(v, btn) {
+  function setSpeed(v, btn, keepAuto) {
     const nv = clamp(Math.round(v * 10) / 10, 0.6, 10);
     settings.speed = nv;
+    if (!keepAuto) settings.speedAuto = false;
     saveSettings();
     syncSpeedUI();
     if (btn) {
@@ -646,11 +660,28 @@
     syncTopBar();
   }
 
+  /* v8.1: picking a difficulty immediately puts its default note speed on the
+     HUD badge and the slider (1.0 / 2.0 / 3.0 / 5.0). */
+  function applyDiffSpeed(diff) {
+    const d = DIFF_ORDER.indexOf(diff) >= 0 ? diff : settings.diff;
+    settings.diff = d;
+    settings.speed = baseSpeedOf(d);
+    settings.speedAuto = true;
+    saveSettings();
+    syncSpeedUI();
+    syncSettingsUI();
+    return settings.speed;
+  }
+  function markSpeedCustom() {
+    settings.speedAuto = false;
+    saveSettings();
+  }
+
   function wireSelectScreen() {
     $$('#segDiff button').forEach((b) => {
       b.addEventListener('click', () => {
-        settings.diff = b.dataset.diff;
-        saveSettings(); syncSettingsUI(); renderSongList();
+        applyDiffSpeed(b.dataset.diff);
+        renderSongList();
       });
     });
     $$('#segNote button').forEach((b) => {
@@ -1847,6 +1878,13 @@
     G.particles = [];
     G.rings = [];
     G.effects = [];
+    /* v8.1: a start always respects the difficulty's default speed unless the
+       player has moved the speed control themselves */
+    if (settings.speedAuto !== false) {
+      if (DIFF_ORDER.indexOf(diffKey) >= 0 && settings.diff !== diffKey) settings.diff = diffKey;
+      settings.speed = baseSpeedOf(diffKey);
+      syncSpeedUI();
+    }
     G.renderSpeed = settings.speed;
     G.holdActive = [null, null, null, null];
     G.pressed = [0, 0, 0, 0];
@@ -3646,6 +3684,8 @@
       now: songTime, pause: pauseGame, resume: resumeGame, accuracy: accuracy,
       makeChart: makeChart, sound: Sound, mp3: Mp3, judge: JUDGE, setSpeed: setSpeed, burst: burst,
       speedStr: speedStr, chartData: CHART_DATA, holdGeom: holdGeom,
+      baseSpeedOf: baseSpeedOf, diffBaseSpeed: DIFF_BASE_SPEED,
+      applyDiffSpeed: applyDiffSpeed, markSpeedCustom: markSpeedCustom,
       diffs: DIFFS, diffOrder: DIFF_ORDER, noteModes: NOTE_MODES, playModes: PLAY_MODES,
       bosses: BOSSES, items: ITEMS, effects: EFFECTS, quests: QUESTS,
       noteSkins: NOTE_SKINS, genres: GENRES, genreOfSong: genreOfSong,

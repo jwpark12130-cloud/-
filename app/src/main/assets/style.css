@@ -1518,16 +1518,19 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 /* ===================== v7.7 · centre-stage sprite rig ================== */
 /* The exact anime illustration is re-assembled from six feathered slices on
    its own Canvas2D (rig.js) — bigger, lifted above the raised pad row, and
-   still behind #cv with pointer-events:none so notes and taps are untouched. */
+   still behind #cv with pointer-events:none so notes and taps are untouched.
+   v8.1: the idol stands on the pad row's top edge and fills ~70–80% of the
+   stage above the pads (440px tall on a 390×844 phone, growing with the
+   viewport) so the performance is the centre of the stage, not a thumbnail. */
 .stage{background:radial-gradient(122% 82% at 50% 80%,#10142a 0%,#080a14 46%,#05060c 100%)}
 #cv{z-index:1}
-#v7CenterChar{position:absolute;left:50%;top:44%;width:auto;
-  height:min(334px,calc(100% - var(--padH,104px) - var(--padLift,0px) - 118px));
-  aspect-ratio:265/334;
-  transform:translate(-50%,-50%);z-index:0;pointer-events:none;opacity:0;
+#v7CenterChar{position:absolute;left:50%;bottom:calc(var(--padLift,0px) + var(--padH,104px) - 2px);
+  width:min(calc(100% - 6px),560px);
+  height:min(calc(100% - var(--padH,104px) - var(--padLift,0px) - 14px),max(440px,52vh));
+  transform:translateX(-50%);z-index:0;pointer-events:none;opacity:0;
   transition:opacity .45s ease;contain:layout paint;will-change:opacity;
   --cc1:#7c8cff;--cc2:#9bb0ff;--cc-hit:#9bb0ff}
-#v7CenterChar.on{opacity:.72}
+#v7CenterChar.on{opacity:.9}
 #v7CenterChar .v7-cc-cv{position:absolute;inset:0;display:block;width:100%;height:100%;
   pointer-events:none}
 #v7CenterChar .v7-cc-glow{position:absolute;left:50%;top:56%;width:142%;aspect-ratio:1/1;
@@ -1537,6 +1540,11 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 #v7CenterChar .v7-cc-ring{position:absolute;left:50%;top:88%;width:118%;aspect-ratio:1/.5;
   transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--cc-hit);
   box-shadow:0 0 16px var(--cc-hit);opacity:0;pointer-events:none}
+#v7CenterChar .v7-cc-act{position:absolute;left:50%;top:-1%;transform:translateX(-50%);
+  font-style:normal;font-size:10px;font-weight:800;letter-spacing:.2px;white-space:nowrap;
+  padding:2px 9px;border-radius:9px;color:#e6ecff;background:rgba(6,8,18,.62);
+  border:1px solid rgba(150,170,255,.26);opacity:.88;pointer-events:none;
+  text-shadow:0 1px 4px rgba(0,0,0,.9)}
 #v7CenterChar.hit-0 .v7-cc-ring,#v7CenterChar.hit-1 .v7-cc-ring,
 #v7CenterChar.hit-2 .v7-cc-ring,#v7CenterChar.hit-3 .v7-cc-ring{animation:v7CcRing .44s ease-out}
 @keyframes v7CcRing{0%{opacity:.85;transform:translate(-50%,-50%) scale(.7)}

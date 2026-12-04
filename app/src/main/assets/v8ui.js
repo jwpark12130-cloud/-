@@ -1,5 +1,5 @@
 /* =========================================================================
-   Uvimmuwan beat · v8.0 screens
+   Uvimmuwan beat · v8.1 screens
    Home tiles, season pass, boss towers, the 7-tier gacha screen + 등급표,
    wave schedule, the v8 roster (secret character included) and the
    Saturday maintenance banner.
@@ -51,7 +51,7 @@
     if (!home || $('#v8HomeSect')) return;
     var sect = document.createElement('div');
     sect.id = 'v8HomeSect';
-    sect.innerHTML = '<div class="sect">v8.0 · 시즌 · 타워 · 음악 <b id="v8HomeSeasonTag">SEASON</b></div>' +
+    sect.innerHTML = '<div class="sect">v8.1 · 시즌 · 타워 · 음악 <b id="v8HomeSeasonTag">SEASON</b></div>' +
       '<div class="tiles">' +
         tile('btnV8Season', '🏅', '시즌 패스', 'Lv.1–100') +
         tile('btnV8Tower', '👑', '보스 타워', '150층 × 11') +
