@@ -3022,6 +3022,9 @@
 
   /* Note silhouettes. Every one is a closed path the caller fills. */
   function notePath(c, shape, cx, cy, w, h, rot) {
+    /* never hand the canvas a negative radius (a transient 0-size lane or a
+       scaled-down note skin used to reach Math.min(hw, hh) < 0) */
+    w = Math.max(0.5, w || 0); h = Math.max(0.5, h || 0);
     const hw = w / 2, hh = h / 2;
     c.beginPath();
     if (shape === 'pill') { rr(c, cx - hw, cy - hh, w, h, hh); return; }

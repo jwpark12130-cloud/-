@@ -1173,7 +1173,8 @@
       acc: c.acc || '', mouth: c.mouth || 'smile', shape: c.shape || 'prism', effect: c.effect || 'prism',
       ability: c.ability || 'all', tilt: c.tilt || 0, art: c.art || '', v8only: !!c.v8only,
       personality: c.personality, age: c.age, mbti: c.mbti, height: c.height,
-      genderLabel: c.genderLabel, season: c.season, tier7: c.tier7, hiddenTier: !!c.hiddenTier
+      genderLabel: c.genderLabel || ((c.gender || 'f') === 'm' ? '남' : '여'),
+      season: c.season, tier7: c.tier7, hiddenTier: !!c.hiddenTier
     };
     CHARACTERS.push(def);
     CHAR_BY_ID[def.id] = def;
@@ -2885,6 +2886,7 @@
   function suppressCanvasBoss() { return true; }
 
   function notePath(c, shape, cx, cy, w, h, rot) {
+    w = Math.max(0.5, w || 0); h = Math.max(0.5, h || 0);
     if (shape === 'taegeuk') { drawTaegeuk(c, cx, cy, Math.min(w, h) * 0.62, '#2f6bff', '#ff3b4e'); return true; }
     if (shape === 'void') {
       c.arc(cx, cy, Math.min(w / 2, h / 2), 0, Math.PI * 2);
@@ -2898,6 +2900,7 @@
   }
   function shapePath(c, shape, cx, cy, w, h, rot) {
     /* fallback mini path set for the canvas previews */
+    w = Math.max(0.5, w || 0); h = Math.max(0.5, h || 0);
     var hw = w / 2, hh = h / 2;
     c.beginPath();
     if (shape === 'heart') {
@@ -2961,6 +2964,7 @@
     c.arc(cx, cy, Math.min(hw, hh), 0, Math.PI * 2);
   }
   function drawTaegeuk(c, cx, cy, r, c1, c2) {
+    r = Math.max(0.5, r || 0);
     c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2);
     var g = c.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
     g.addColorStop(0, c1); g.addColorStop(1, c2);
@@ -4287,11 +4291,12 @@
 
   function enhanceIntro() {
     var h1 = $('#scrIntro h1');
+    var nSongs = (window.RHYTHM_SONGS || []).length || 46;
     if (h1) {
-      h1.innerHTML = 'Uvimmuwan beat<span>RHYTHM PRISM · 45 SONGS · 10 CHARACTERS</span>';
+      h1.innerHTML = 'Uvimmuwan beat<span>RHYTHM PRISM · ' + nSongs + ' SONGS · 150F TOWER</span>';
     }
     var p = $('#introLine');
-    if (p) p.innerHTML = '4레인 리듬 게임 · 45곡 (오리지널 피아노 12곡) · 보스전 STAGE 1–11<br>10명의 캐릭터 · 전용 타격 이펙트 · 뽑기 · 칭호 · 히든 스킨';
+    if (p) p.innerHTML = '4레인 리듬 게임 · ' + nSongs + '곡 · 보스 타워 150층 × 11<br>⚔️ U Beat 아레나 · 100맵 · 1v1~5v5 · Lv.11 장비<br>시즌 패스 Lv.1–100 · 7등급 뽑기 · 음악 감상실 악보 · 비밀 캐릭터 유뷤무환';
     var brand = document.querySelector('#scrHome .brand-txt h1');
     if (brand) {
       brand.innerHTML = 'Uvimmuwan beat<span>RHYTHM PRISM</span>';
@@ -4300,7 +4305,7 @@
     if (help) help.textContent = 'Uvimmuwan beat · 플레이 방법';
     var foot = $('#scrHome .homefoot') && $('#scrHome .homefoot').parentNode;
     var tiny = $('#scrHome > .home > p.tiny');
-    if (tiny) tiny.innerHTML = '기록·보석·스킨·칭호는 계정에 저장돼요 · 유뷤무환(@유뷤무환11) · Uvimmuwan beat v7';
+    if (tiny) tiny.innerHTML = '기록·보석·스킨·칭호는 계정에 저장돼요 · 유뷤무환(@유뷤무환11) · Uvimmuwan beat v8.2';
   }
 
   function bindRedeem() {

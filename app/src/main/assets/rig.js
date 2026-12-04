@@ -59,6 +59,11 @@
 
   function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  /* JS % keeps the sign of the dividend, so a negative song time (the lead-in
+     before the first beat) used to make effect phases negative and the radii
+     drawn from them negative too — canvas then throws IndexSizeError. */
+  function mod1(x) { x = x % 1; return x < 0 ? x + 1 : x; }
+  function radius(v) { return Math.max(0.5, v); }
   function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); }
   function easeOut(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
   function hexA(hex, a) {
@@ -525,7 +530,7 @@
     var c = e.ctx;
     c.save();
     for (var i = 0; i < n; i++) {
-      var ph = ((e.t * 0.42 + i / n) % 1);
+      var ph = mod1(e.t * 0.42 + i / n);
       var x = e.cx + Math.sin(ph * 5 + i * 1.7) * e.size * 0.22 + e.mx * 0.4;
       var y = e.feetY - e.size * (0.05 + ph * 0.85);
       var s = e.size * 0.03 * (0.7 + 0.5 * Math.sin(ph * 6 + i));
@@ -543,7 +548,7 @@
     var c = e.ctx;
     c.save();
     for (var i = 0; i < n; i++) {
-      var ph = ((e.t * 0.20 + i / n) % 1);
+      var ph = mod1(e.t * 0.20 + i / n);
       var x = e.cx + Math.sin(ph * 3 + i * 2.1) * e.size * 0.40;
       var y = e.feetY - e.size * (0.98 - ph * 0.96);
       c.globalAlpha = Math.sin(Math.PI * ph) * 0.8 * e.a;
@@ -561,7 +566,7 @@
     var cols = [PINK, GOLD, CYAN, VIOLET, GREEN];
     c.save();
     for (var i = 0; i < n; i++) {
-      var ph = ((e.t * 0.35 + i / n) % 1);
+      var ph = mod1(e.t * 0.35 + i / n);
       var x = e.cx + Math.sin(ph * 4 + i) * e.size * 0.30;
       var y = e.feetY - e.size * (0.99 - ph * 0.99);
       c.globalAlpha = Math.sin(Math.PI * ph) * 0.85 * e.a;
@@ -595,7 +600,7 @@
       c.fillRect(-W / 2 + W * 0.08, -H / 2 + H * (0.16 + i * 0.16), lw, Math.max(1, H * 0.055));
     }
     /* scan line */
-    var sy = -H / 2 + ((e.t * 0.6) % 1) * H;
+    var sy = -H / 2 + mod1(e.t * 0.6) * H;
     c.globalAlpha = e.a * 0.35;
     c.fillStyle = hexA('#ffffff', 0.5);
     c.fillRect(-W / 2, sy, W, Math.max(1, H * 0.03));
@@ -638,7 +643,7 @@
     c.translate(x, y);
     for (var i = 0; i < 6; i++) {
       var colX = -W / 2 + (i + 0.5) * W / 6;
-      var off = ((e.t * (0.35 + i * 0.05) + i * 0.31) % 1);
+      var off = mod1(e.t * (0.35 + i * 0.05) + i * 0.31);
       for (var k = 0; k < 5; k++) {
         var yy = -H / 2 + ((off + k / 5) % 1) * H;
         c.globalAlpha = e.a * (0.22 + 0.55 * (k / 5));
@@ -655,12 +660,12 @@
     c.save();
     c.globalCompositeOperation = 'lighter';
     for (var i = 0; i < 3; i++) {
-      var k = ((e.t * 0.75 + i / 3) % 1);
+      var k = mod1(e.t * 0.75 + i / 3);
       c.globalAlpha = (1 - k) * 0.7 * e.a;
       c.strokeStyle = color;
       c.lineWidth = Math.max(1, e.size * 0.008);
       c.beginPath();
-      c.arc(x, y, e.size * (0.05 + k * 0.17), Math.PI * 1.15, Math.PI * 1.85);
+      c.arc(x, y, radius(e.size * (0.05 + k * 0.17)), Math.PI * 1.15, Math.PI * 1.85);
       c.stroke();
     }
     c.restore();
@@ -716,7 +721,7 @@
     c.save();
     c.globalCompositeOperation = 'lighter';
     for (var i = 0; i < 7; i++) {
-      var ph = ((e.t * 1.7 + i / 7) % 1);
+      var ph = mod1(e.t * 1.7 + i / 7);
       var y = e.feetY - e.size * (0.10 + 0.85 * ((i * 0.37) % 1));
       var len = e.size * 0.14 * (0.4 + 0.6 * Math.sin(Math.PI * ph));
       var dir = i % 2 ? 1 : -1;
@@ -739,7 +744,7 @@
     for (var i = 0; i < 5; i++) {
       var on = ((Math.floor(e.t * 9) + i * 3) % 7) < 3;
       if (!on) continue;
-      var yy = y0 + ((i * 0.19 + (e.t * 0.9) % 0.2) % 1) * H;
+      var yy = y0 + mod1(i * 0.19 + 0.2 * mod1(e.t * 0.9 / 0.2)) * H;
       var hh = e.size * (0.012 + 0.02 * ((i * 5) % 3) / 2);
       var dxo = ((i % 2 ? 1 : -1) * e.size * 0.02) * (0.4 + ((i * 3) % 5) / 4);
       c.globalAlpha = e.a * 0.55;
@@ -835,11 +840,11 @@
     c.save();
     c.globalCompositeOperation = 'lighter';
     for (var i = 0; i < 3; i++) {
-      var k = ((e.t * 0.55 + i / 3) % 1);
+      var k = mod1(e.t * 0.55 + i / 3);
       c.globalAlpha = (1 - k) * 0.55 * e.a;
       c.strokeStyle = color;
       c.lineWidth = Math.max(1, e.size * 0.007);
-      c.beginPath(); c.arc(x, y, e.size * (0.03 + k * 0.26), 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.arc(x, y, radius(e.size * (0.03 + k * 0.26)), 0, Math.PI * 2); c.stroke();
     }
     c.restore();
   }
@@ -862,7 +867,7 @@
     c.save();
     c.globalCompositeOperation = 'lighter';
     for (var i = 0; i < 5; i++) {
-      var ph = ((e.t * 1.1 + i / 5) % 1);
+      var ph = mod1(e.t * 1.1 + i / 5);
       var x = e.cx + e.mx * 0.5 + (i - 2) * e.size * 0.075;
       var y = e.feetY - e.size * 0.02 - ph * e.size * 0.16;
       c.globalAlpha = (1 - ph) * 0.6 * e.a;
@@ -1112,12 +1117,12 @@
     c.save();
     c.globalCompositeOperation = 'lighter';
     for (var i = 0; i < 4; i++) {
-      var k = ((e.t * 1.2 + i / 4) % 1);
+      var k = mod1(e.t * 1.2 + i / 4);
       c.globalAlpha = (1 - k) * 0.5 * e.a;
       c.strokeStyle = hexA(MAGENTA, 0.8);
       c.lineWidth = Math.max(1, e.size * 0.008);
       c.beginPath();
-      c.ellipse(e.cx + e.mx * 0.5, e.feetY, e.size * (0.08 + k * 0.20), e.size * (0.02 + k * 0.05), 0, 0, Math.PI * 2);
+      c.ellipse(e.cx + e.mx * 0.5, e.feetY, radius(e.size * (0.08 + k * 0.20)), radius(e.size * (0.02 + k * 0.05)), 0, 0, Math.PI * 2);
       c.stroke();
     }
     c.restore();
@@ -1458,7 +1463,7 @@
   function drawSparkTrail(ctx, cx, feetY, size, t, col) {
     var n = 7;
     for (var i = 0; i < n; i++) {
-      var ph = (i / n + t * 0.13) % 1;
+      var ph = mod1(i / n + t * 0.13);
       var yy = feetY - size * (0.10 + 0.80 * ph);
       var side = i % 2 ? 1 : -1;
       var xx = cx + side * size * (0.24 + 0.10 * Math.sin(ph * 3.4 + i * 1.7));

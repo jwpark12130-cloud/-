@@ -8,6 +8,9 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+  /* canvas throws IndexSizeError on a negative radius / radial-gradient r, so
+     every radius that comes from a map or projectile is floored here */
+  var rad = function (v, min) { v = +v || 0; return v < (min || 0.01) ? (min || 0.01) : v; };
   var fmt = function (n) { return Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); };
   function A() { return window.__arena; }
@@ -842,15 +845,15 @@
     /* gem zone */
     var gz = m.map.gem;
     var pulse = 0.5 + 0.5 * Math.sin(m.elapsed * 2.4);
-    var rg = ctx.createRadialGradient(gz.x, gz.y, 0.2, gz.x, gz.y, gz.r + 0.4);
+    var rg = ctx.createRadialGradient(gz.x, gz.y, 0.2, gz.x, gz.y, rad(gz.r + 0.4));
     rg.addColorStop(0, 'rgba(255,93,158,' + (0.30 + pulse * 0.18) + ')');
     rg.addColorStop(1, 'rgba(255,93,158,0)');
     ctx.fillStyle = rg;
-    ctx.beginPath(); ctx.arc(gz.x, gz.y, gz.r + 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(gz.x, gz.y, rad(gz.r + 0.4), 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(255,209,102,' + (0.35 + pulse * 0.3) + ')';
     ctx.lineWidth = 0.09;
     ctx.setLineDash([0.45, 0.35]);
-    ctx.beginPath(); ctx.arc(gz.x, gz.y, gz.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(gz.x, gz.y, rad(gz.r), 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
 
     /* star zones */
@@ -858,7 +861,7 @@
       var stt = m.starState[i];
       ctx.strokeStyle = stt.cd > 0 ? 'rgba(150,170,255,.25)' : 'rgba(255,209,102,.75)';
       ctx.lineWidth = 0.08;
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(s.x, s.y, rad(s.r), 0, Math.PI * 2); ctx.stroke();
       if (stt.cd <= 0) {
         ctx.fillStyle = 'rgba(255,209,102,.9)';
         ctx.font = '900 1.1px sans-serif';
@@ -934,9 +937,9 @@
       ctx.translate(p.x, p.y);
       ctx.fillStyle = p.color || '#8fd3ff';
       ctx.shadowColor = p.color || '#8fd3ff'; ctx.shadowBlur = 9;
-      ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, rad(p.r), 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 0.35;
-      ctx.beginPath(); ctx.arc(-p.vx * 0.012, -p.vy * 0.012, p.r * 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-p.vx * 0.012, -p.vy * 0.012, rad(p.r * 1.9), 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     });
 
@@ -951,12 +954,12 @@
 
     /* bushes over the fighters (hiding) */
     m.map.bushes.forEach(function (b) {
-      var bg = ctx.createRadialGradient(b.x, b.y, b.r * 0.2, b.x, b.y, b.r);
+      var bg = ctx.createRadialGradient(b.x, b.y, rad(b.r * 0.2), b.x, b.y, rad(b.r));
       bg.addColorStop(0, th.bush);
       bg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = bg;
       ctx.globalAlpha = 0.92;
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, rad(b.r), 0, Math.PI * 2); ctx.fill();
     });
     ctx.globalAlpha = 1;
 
