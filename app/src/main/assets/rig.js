@@ -355,13 +355,24 @@
         break;
       }
       case 'hand': {
+        /* open palm — four fingers, thumb and a filled palm */
+        c.lineWidth = Math.max(1.6, r * 0.24);
+        c.lineCap = 'round';
+        var fy = [-0.92, -1.02, -0.94, -0.80];
         for (i = 0; i < 4; i++) {
+          var fx = -r * 0.50 + i * r * 0.33;
           c.beginPath();
-          c.moveTo(-r * 0.5 + i * r * 0.32, r * 0.2);
-          c.lineTo(-r * 0.5 + i * r * 0.32, -r * 0.75 + Math.abs(i - 1.5) * r * 0.16);
+          c.moveTo(fx, r * 0.34);
+          c.lineTo(fx + (i - 1.5) * r * 0.05, fy[i] * r);
           c.stroke();
         }
-        c.beginPath(); c.arc(0, r * 0.35, r * 0.55, Math.PI * 0.9, Math.PI * 2.1); c.stroke();
+        c.beginPath();
+        c.moveTo(-r * 0.60, r * 0.40);
+        c.lineTo(-r * 0.98, r * 0.02);
+        c.stroke();
+        c.beginPath();
+        c.ellipse(0, r * 0.58, r * 0.60, r * 0.40, 0, 0, Math.PI * 2);
+        c.fill();
         break;
       }
       case 'snap': {
