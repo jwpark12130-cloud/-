@@ -8,17 +8,43 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Uvimmuwan beat</title>
 <link rel="icon" href="data:,">
+<link rel="preload" href="fonts/barlow-condensed-900.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<!-- ==================== LOADING SPLASH (v7.5) ==================== -->
+<!-- ==================== LOADING SPLASH (v7.6) ==================== -->
 <div id="v7Splash" role="status" aria-live="polite" aria-label="Uvimmuwan beat 불러오는 중">
+  <div class="v7sp-scan" aria-hidden="true"></div>
+  <div class="v7sp-noise" aria-hidden="true"></div>
   <div class="v7sp-in">
-    <div class="v7sp-key" aria-hidden="true">🎹</div>
-    <h1>Uvimmuwan beat<span>RHYTHM PRISM</span></h1>
-    <div class="v7sp-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="v7sp-bar" aria-hidden="true"><b></b></div>
-    <p id="v7SpMsg">리듬 엔진 &amp; 곡 데이터 불러오는 중...</p>
+    <div class="v7sp-core">
+      <div class="v7sp-halo" aria-hidden="true"></div>
+      <svg class="v7sp-ring" viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="v7SpRingGrad" x1="10" y1="10" x2="150" y2="150" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#22ff88"/>
+            <stop offset=".42" stop-color="#5cffb1"/>
+            <stop offset=".72" stop-color="#22e0ff"/>
+            <stop offset="1" stop-color="#ff2bd1"/>
+          </linearGradient>
+        </defs>
+        <circle class="v7sp-ring-track" cx="80" cy="80" r="68"/>
+        <circle class="v7sp-ring-tick" cx="80" cy="80" r="68"/>
+        <circle id="v7SpRing" class="v7sp-ring-fill" cx="80" cy="80" r="68"
+                stroke-dasharray="427.26" stroke-dashoffset="427.26"/>
+      </svg>
+      <div class="v7sp-bars" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="v7sp-glyph-wrap">
+        <b class="v7sp-glyph" data-txt="U.M" aria-hidden="true">U.M</b>
+        <span class="v7sp-pct" id="v7SpPct">0%</span>
+      </div>
+    </div>
+    <h1 class="v7sp-title">Uvimmuwan beat<span>RHYTHM PRISM · GLITCH CORE</span></h1>
+    <p id="v7SpMsg">리듬 엔진 불러오는 중...</p>
+    <button id="v7SpGo" class="v7sp-go" type="button" disabled aria-disabled="true">
+      <span class="v7sp-go-ic" aria-hidden="true">▶</span> 게임 시작
+    </button>
+    <div class="v7sp-tip" id="v7SpTip">로딩이 끝나면 시작 버튼이 켜져요</div>
   </div>
 </div>
 <div id="app">
@@ -122,6 +148,10 @@
          href="https://www.youtube.com/@%EC%9C%A0%EB%B7%B4%EB%AC%B4%ED%99%9811"
          target="_blank" rel="noopener noreferrer">
         <span aria-hidden="true">📺</span><b>유뷤무환 유튜브</b><i>구독하러 가기 ↗</i>
+      </a>
+
+      <a id="linkParty" class="ytlink party" href="umswitch://partyhub" rel="noopener">
+        <span aria-hidden="true">🎮</span><b>U.M Party 100</b><i>파티 게임 · 바로가기 ↗</i>
       </a>
 
       <div class="sect">플레이 <b id="homeNoteTag">멜로디 · NORMAL</b></div>

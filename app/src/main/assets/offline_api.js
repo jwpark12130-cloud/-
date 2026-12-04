@@ -15,6 +15,10 @@
 (function () {
   'use strict';
 
+  /* v7.6: this shim only ships inside the Android APK, and the page uses it to
+     route native-only links (umswitch://partyhub) through the shell. */
+  window.__UVM_APK = true;
+
   var DB_KEY = 'rhythm.offline.v1';
   var TOKEN_KEY = 'rhythm.offline.token';
   var SCHEMA = 1;

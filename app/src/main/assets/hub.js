@@ -1398,23 +1398,94 @@
     nickEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') authSubmit(); });
   }
 
-  /* ---- v7.5 loading splash ---------------------------------------------
-     The splash is in the HTML so it is on screen from the first paint; it goes
-     away once the session restore has settled (or after 4s at the very latest,
-     so it can never block the app or a test). */
-  var splashT0 = (window.performance && performance.now) ? performance.now() : Date.now();
-  function hideSplash() {
-    var el = document.getElementById('v7Splash');
-    if (!el || el.__done) return;
-    el.__done = true;
-    var now = (window.performance && performance.now) ? performance.now() : Date.now();
-    var wait = Math.max(0, 950 - (now - splashT0));
-    setTimeout(function () {
-      el.classList.add('out');
-      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 460);
-    }, wait);
-  }
+  /* ---- v7.6 glitch splash: circular progress + ▶ 게임 시작 gate -------
+     The splash markup is in the HTML, so it is on screen from the first paint
+     and cannot be beaten by a slow boot: the neon U.M emblem glitches while the
+     SVG ring fills 0% -> 100% over ~1.5s (at most ~4.2s even when the network
+     hangs). The ▶ 게임 시작 button stays hidden/disabled until the ring is
+     full, and the splash leaves ONLY when the player taps it. */
+  var splashEl = document.getElementById('v7Splash');
+  var splRing = document.getElementById('v7SpRing');
+  var splPct = document.getElementById('v7SpPct');
+  var splMsg = document.getElementById('v7SpMsg');
+  var splTip = document.getElementById('v7SpTip');
+  var splGo = document.getElementById('v7SpGo');
+  var splT0 = (window.performance && performance.now) ? performance.now() : Date.now();
+  var nowFn = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
+  var SPL_MS = 1500;          /* ring 0 -> ~100% in this time */
+  var SPL_BOOT_CAP = 92;      /* held here until the app has actually booted */
+  var SPL_HARD = 4200;        /* never let a stuck boot keep the door shut */
+  var splC = splRing ? (parseFloat(splRing.getAttribute('stroke-dasharray')) || 427.26) : 427.26;
+  var splBooted = false, splReady = false, splLeaving = false, splRaf = 0;
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) SPL_MS = 500;
+  } catch (e) {}
 
+  function splMsgFor(p) {
+    if (p >= 92) return '거의 다 됐어요...';
+    if (p >= 66) return '캐릭터 · 스킨 준비 중...';
+    if (p >= 32) return '곡 데이터 불러오는 중...';
+    return '리듬 엔진 불러오는 중...';
+  }
+  function splSet(p, msg) {
+    p = Math.max(0, Math.min(100, p));
+    if (splRing) splRing.setAttribute('stroke-dashoffset', (splC * (1 - p / 100)).toFixed(2));
+    if (splPct) splPct.textContent = Math.round(p) + '%';
+    if (msg && splMsg && splMsg.textContent !== msg) splMsg.textContent = msg;
+    window.__splashPct = Math.round(p);
+  }
+  function splComplete() {
+    if (splReady || !splashEl) return;
+    splReady = true;
+    splSet(100, '로딩 완료!');
+    splashEl.classList.add('is-ready');
+    splashEl.setAttribute('aria-label', 'Uvimmuwan beat 로딩 완료 · 게임 시작 버튼을 누르세요');
+    if (splGo) {
+      splGo.disabled = false;
+      splGo.removeAttribute('aria-disabled');
+      splGo.setAttribute('aria-label', '▶ 게임 시작');
+    }
+    if (splTip) splTip.textContent = '▶ 게임 시작을 눌러 주세요';
+    window.__splashReady = true;
+  }
+  function splTick() {
+    if (!splashEl || splReady) return;
+    var el = Math.max(0, nowFn() - splT0);
+    if (!splBooted && el >= SPL_HARD) splBooted = true;   /* a stuck boot may not lock the player out */
+    var t = Math.min(1, el / SPL_MS);
+    var eased = 1 - Math.pow(1 - t, 3);
+    var p = Math.min(splBooted ? 100 : SPL_BOOT_CAP, eased * 100);
+    if (p >= 100) { splComplete(); return; }
+    splSet(p, splMsgFor(p));
+    splRaf = requestAnimationFrame(splTick);
+  }
+  function splBootDone() {
+    splBooted = true;
+    if (!splashEl) return;
+    if (!splRaf && !splReady) splRaf = requestAnimationFrame(splTick);
+  }
+  function leaveSplash() {
+    if (!splashEl || splLeaving || !splReady) return;
+    splLeaving = true;
+    if (splRaf) { try { cancelAnimationFrame(splRaf); } catch (e) {} splRaf = 0; }
+    var el = splashEl;
+    splashEl = null;
+    el.classList.add('out');
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 480);
+    window.__splashDone = true;
+  }
+  if (splGo) {
+    splGo.addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); leaveSplash(); });
+  }
+  if (splashEl) {
+    /* a safety net in case requestAnimationFrame is throttled (background tab) */
+    setTimeout(splComplete, SPL_HARD + 900);
+    splRaf = requestAnimationFrame(splTick);
+  } else {
+    splReady = true;
+    window.__splashReady = true;
+    window.__splashDone = true;
+  }
   function start() {
     var files = $('#fileSong'), fileAdd = $('#fileAdd');
     if (files) files.addEventListener('change', function () { handleFile(files.files[0], 'upload'); });
@@ -1423,17 +1494,16 @@
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) Sync.flush(true);
     });
-    /* the splash may never outlive a slow (or stuck) network */
-    setTimeout(hideSplash, 4000);
+    /* the app boots behind the splash; the ring fills and ▶ 게임 시작 opens it */
     if (token) {
       tryResume().then(function (ok) {
         if (ok) enterHome(true);
         else bootIntro();
-        hideSplash();
-      }).catch(function () { bootIntro(); hideSplash(); });
+        splBootDone();
+      }).catch(function () { bootIntro(); splBootDone(); });
     } else {
       bootIntro();
-      hideSplash();
+      splBootDone();
     }
   }
 

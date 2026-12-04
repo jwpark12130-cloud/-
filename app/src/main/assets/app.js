@@ -1301,6 +1301,7 @@
        read as a broken touch. */
     receptorY = H - padH * 0.5;
     laneW = W / 4;
+    paintPadShapes();
   }
 
   function rr(c, x, y, w, h, r) {
@@ -1795,6 +1796,7 @@
     G.boss = G.bossData ? {
       data: G.bossData, callIx: 0, playerHp: 100, callFlash: [0, 0, 0, 0], lastBanner: ''
     } : null;
+    paintPadShapes();   /* v7.6: pads take the note shape of this round */
     const bcEl = document.getElementById('bossCall');
     if (bcEl) { bcEl.textContent = ''; bcEl.classList.remove('show'); }
 
@@ -2594,7 +2596,7 @@
       ctx2d.lineWidth = 2.2 * (1 - p) + 0.6;
       ctx2d.shadowColor = rg.color;
       ctx2d.shadowBlur = 14 * (1 - p);
-      rr(ctx2d, cx - w / 2, receptorY - h / 2, w, h, h / 2);
+      notePath(ctx2d, PAD_ART.shape || 'pill', cx, receptorY, w, h, 0);
       ctx2d.stroke();
       ctx2d.restore();
     }
@@ -2688,16 +2690,21 @@
     const cx = laneW * (i + 0.5);
     const w = laneW * 0.74, h = 15;
     const press = G.pressed[i] ? 1 : 0;
+    /* v7.6: the judgement marker wears the same silhouette as the notes and
+       the pads below it — no pill outline under a star note. */
+    const sk = PAD_ART.skin;
+    const shape = PAD_ART.shape || 'pill';
+    const col = sk ? sk.c1 : lc[i];
     ctx2d.save();
-    ctx2d.shadowColor = lc[i];
+    ctx2d.shadowColor = col;
     ctx2d.shadowBlur = 12 + pulse * 10 + press * 22;
-    ctx2d.strokeStyle = lc[i];
+    ctx2d.strokeStyle = col;
     ctx2d.lineWidth = 1.8;
     ctx2d.globalAlpha = 0.5 + press * 0.5;
-    rr(ctx2d, cx - w / 2, receptorY - h / 2, w, h, h / 2);
+    notePath(ctx2d, shape, cx, receptorY, w, h, 0);
     ctx2d.stroke();
     ctx2d.globalAlpha = 0.10 + press * 0.35;
-    ctx2d.fillStyle = lc[i];
+    ctx2d.fillStyle = col;
     ctx2d.fill();
     ctx2d.restore();
   }
@@ -2737,6 +2744,85 @@
   }
 
   function equippedNoteSkin() { return noteSkinById(progress.noteSkinEq) || null; }
+
+  /* ---------------- v7.6 · the touch pads wear the active note shape -------
+     The four bottom pads are the player's hands, so they show the very shape
+     that is falling: the same notePath() silhouette, the same skin gradient
+     and glow, drawn into a small canvas inside each pad. A boss stage or a
+     character note skin therefore changes the pads too, and the pads' accent
+     colour follows the skin through --sk1/--sk2. */
+  const PAD_ART = { shape: '', skin: null };
+  function activeNoteSkin() {
+    try {
+      if (window.__v7 && window.__v7.noteSkinFor) {
+        const s2 = window.__v7.noteSkinFor(G);
+        if (s2) return s2;
+      }
+    } catch (e) {}
+    return equippedNoteSkin();
+  }
+  function paintPadShapes() {
+    const wrap = document.getElementById('pads');
+    if (!wrap) return null;
+    const pads = wrap.querySelectorAll('.pad');
+    if (!pads.length) return null;
+    const sk = activeNoteSkin();
+    const shape = sk ? sk.shape : 'pill';
+    const laneC = laneColors();
+    PAD_ART.shape = shape;
+    PAD_ART.skin = sk;
+    wrap.dataset.shape = shape;
+    if (sk) {
+      wrap.style.setProperty('--sk1', sk.c1);
+      wrap.style.setProperty('--sk2', sk.c2);
+    } else {
+      wrap.style.removeProperty('--sk1');
+      wrap.style.removeProperty('--sk2');
+    }
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    Array.prototype.forEach.call(pads, (pad, lane) => {
+      const r = pad.getBoundingClientRect();
+      const cw = Math.round(clamp(r.width - 14, 26, 84));
+      const ch = Math.round(clamp(r.height - 16, 18, 38));
+      if (!r.width || !r.height) return;
+      let cvEl = pad.querySelector('canvas.pad-shape');
+      if (!cvEl) {
+        cvEl = document.createElement('canvas');
+        cvEl.className = 'pad-shape';
+        cvEl.setAttribute('aria-hidden', 'true');
+        pad.insertBefore(cvEl, pad.firstChild);
+      }
+      cvEl.style.width = cw + 'px';
+      cvEl.style.height = ch + 'px';
+      cvEl.width = Math.round(cw * dpr);
+      cvEl.height = Math.round(ch * dpr);
+      const c = cvEl.getContext('2d');
+      if (!c) return;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, cw, ch);
+      const c1 = sk ? sk.c1 : laneC[lane];
+      const c2 = sk ? sk.c2 : shiftColor(laneC[lane], -0.18);
+      const g = c.createLinearGradient(0, 0, cw, ch);
+      g.addColorStop(0, c1); g.addColorStop(0.55, c2); g.addColorStop(1, c1);
+      c.save();
+      c.globalAlpha = 0.38;
+      c.shadowColor = c1;
+      c.shadowBlur = 12;
+      c.fillStyle = g;
+      notePath(c, shape, cw / 2, ch / 2, cw, ch, 0);
+      c.fill();
+      c.restore();
+      c.save();
+      c.globalAlpha = 0.85;
+      c.strokeStyle = 'rgba(255,255,255,.6)';
+      c.lineWidth = 1.2;
+      notePath(c, shape, cw / 2, ch / 2, cw, ch, 0);
+      c.stroke();
+      c.restore();
+      pad.dataset.shape = shape;
+    });
+    return { shape: shape, skin: sk ? sk.id : null };
+  }
 
   function drawNote(n, t, pxPerSec) {
     const lc = laneColors();
@@ -3486,6 +3572,7 @@
       bosses: BOSSES, items: ITEMS, effects: EFFECTS, quests: QUESTS,
       noteSkins: NOTE_SKINS, genres: GENRES, genreOfSong: genreOfSong,
       noteSkinById: noteSkinById, equippedNoteSkin: equippedNoteSkin,
+      paintPadShapes: paintPadShapes, padArt: PAD_ART,
       paintSkinPreview: paintSkinPreview, saveSettings: saveSettings,
       progress: progress, saveProgress: saveProgress, gradeOf: gradeOf,
       tierOf: tierOf, startBoss: startBoss, bossUnlocked: bossUnlocked,

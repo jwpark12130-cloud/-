@@ -3777,8 +3777,46 @@
   }
 
   /* public hooks used by app.js */
+  /* ---- v7.6 🎮 U.M Party 100 quick switch ------------------------------
+     One tap from home to the party game. Inside the Android APK the
+     `umswitch://partyhub` link is intercepted by MainActivity: it launches
+     com.ubimuhwan.partyhub when it is installed and otherwise sends the player
+     to the release page. A Pickle mini-app cannot open a native package, so
+     there we route to the party mini-app as soon as one is registered
+     (PARTY.miniAppId) and otherwise say where it opens. */
+  var PARTY = {
+    scheme: 'umswitch://partyhub',
+    pkg: 'com.ubimuhwan.partyhub',
+    miniAppId: '',                 /* filled in once U.M Party 100 is a mini-app */
+    releases: 'https://github.com/jwpark12130-cloud/Uvimmuwan-beat/releases/latest'
+  };
+  function partySwitch(ev) {
+    if (window.__UVM_APK) {
+      /* native shell: prefer the JS bridge, and fall back to the scheme link */
+      try {
+        if (window.UVMNative && typeof window.UVMNative.openPartyHub === 'function') {
+          if (ev) ev.preventDefault();
+          window.UVMNative.openPartyHub();
+          return false;
+        }
+      } catch (e) {}
+      return true;
+    }
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    /* Once U.M Party 100 exists as a mini-app, give this <a> its
+       pickle://mini-app?id=... address in the HTML (a script-made jump does not
+       open anything on a mini-app screen) and drop this hint. */
+    toast('🎮 U.M Party 100은 유뷤무환 리듬 앱(APK)에서 열 수 있어요', 3400);
+    return false;
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (t && t.closest && t.closest('#linkParty')) partySwitch(ev);
+  }, true);
+
   window.__v7 = {
-    version: '7.0',
+    version: '7.6',
+    party: PARTY,
     characters: CHARACTERS,
     charByStage: charByStage,
     titles: TITLES,
