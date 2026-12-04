@@ -604,6 +604,9 @@
     var match = arena.match.create({ size: size, map: mapN, charId: arena.selected(), playerName: '나' });
     ui.match = match;
     ui.mapN = mapN;
+    ui.levelBefore = arena.level.of(match.me.charId);
+    var sub = $('#arSub');
+    if (sub) sub.textContent = size + 'v' + size + ' · ' + match.map.name;
     lastHud = {};
     $('#arLobby').classList.add('hidden');
     $('#arResult').classList.add('hidden');
@@ -1082,6 +1085,7 @@
     var cls = ui.result.win ? 'win' : ui.result.draw ? 'draw' : 'lose';
     var me = m.me;
     var lv = A().level.of(me.charId);
+    var lvBefore = ui.levelBefore || lv;
     el.innerHTML = '<div class="ar-res">' +
       '<h2 class="' + cls + '">' + title + '</h2>' +
       '<p class="tiny" style="color:#8e97b8">' + esc(m.map.name) + ' · ' + m.size + 'v' + m.size + ' · ' + (m.why === 'gems' ? '보석 10개 수성' : '시간 종료') + '</p>' +
@@ -1094,7 +1098,7 @@
       '<div class="ar-xpbig">+' + res.xp + ' XP ' + (res.firstWin ? '· 오늘 첫 승리 +120' : '') + '</div>' +
       (res.level && res.level.up > 0 ? '<div class="ar-lvup">🎉 Lv.' + res.level.level + ' 달성! 보석 +' + res.level.gainedGems + '</div>' : '') +
       (res.gemsReward ? '<p class="tiny" style="color:#ffd166">승리 보상 💎 +' + res.gemsReward + '</p>' : '') +
-      '<p class="tiny" style="color:#8e97b8;margin-top:8px">' + esc(A().charById(me.charId).name) + ' · Lv.' + lv + ' → Lv.' + A().level.of(me.charId) + '</p>' +
+      '<p class="tiny" style="color:#8e97b8;margin-top:8px">' + esc(A().charById(me.charId).name) + ' · Lv.' + lvBefore + ' → Lv.' + lv + '</p>' +
       '<button class="btn primary" id="arAgain" style="margin-top:14px">⚔️ 다시 도전</button>' +
       '<button class="btn" id="arToLobby">로비로</button>' +
       '</div>';
