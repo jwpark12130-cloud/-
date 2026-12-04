@@ -198,6 +198,7 @@
     if (!Array.isArray(parsed.rooms)) parsed.rooms = [];
     if (!Array.isArray(parsed.custom)) parsed.custom = [];
     if (!Array.isArray(parsed.chatRooms)) parsed.chatRooms = [];
+    if (!parsed.arenaRooms || typeof parsed.arenaRooms !== 'object') parsed.arenaRooms = {};
     if (!parsed.sessions || typeof parsed.sessions !== 'object') parsed.sessions = {};
     if (typeof parsed.nextUid !== 'number') parsed.nextUid = 1;
     if (typeof parsed.nextSongId !== 'number') parsed.nextSongId = 1;
@@ -1421,6 +1422,264 @@
       progress: p, rewards: { gems: gems, tokens: tokens } }];
   }
 
+  /* ------------------------------------------------------------- arena --- */
+  /* ⚔️ U Beat 아레나 rooms. The whole room lives on this phone; the lobby
+     header of every room is also mirrored to Supabase `chat_messages` with
+     the `UBM_ARENA_<CODE>` room code so another device can join the same
+     code while the app is online. */
+  function arenaRooms() {
+    if (!db.arenaRooms || typeof db.arenaRooms !== 'object') db.arenaRooms = {};
+    return db.arenaRooms;
+  }
+  function arenaRoom(code) { return arenaRooms()[String(code || '').toUpperCase()] || null; }
+  function arenaPublic(r, uid) {
+    var members = (r.members || []).map(function (m) {
+      var copy = {};
+      Object.keys(m).forEach(function (k) { copy[k] = m[k]; });
+      copy.me = !!(uid != null && m.uid === uid);
+      return copy;
+    });
+    return { code: r.code, mode: 'arena', size: r.size, map: r.map, status: r.status,
+      host: !!(uid != null && r.hostId === uid), members: members, state: r.state || {},
+      cap: r.size * 2 };
+  }
+  function arenaCode() {
+    var chars = ROOM_CHARS, out = '';
+    for (var i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+  function arenaPurge() {
+    var rooms = arenaRooms(), now2 = now();
+    Object.keys(rooms).forEach(function (k) {
+      if (now2 - (rooms[k].updated || 0) > 3 * 3600 * 1000) delete rooms[k];
+    });
+  }
+  function sbPublishArena(r, u) {
+    var uid = sbUid(u);
+    return sbRest('chat_messages', {
+      method: 'POST',
+      headers: { 'Prefer': 'return=minimal' },
+      body: { room_code: ('UBM_ARENA_' + r.code).slice(0, 32), user_id: uid,
+        nickname: String((u && u.nickname) || '아레나').slice(0, 24), char_id: 'arena',
+        message: JSON.stringify({ code: r.code, size: r.size, map: r.map,
+          status: r.status, host: (r.members[0] && r.members[0].nickname) || '', members: r.members.length || 0 }).slice(0, 200) }
+    });
+  }
+  function sbFindArena(code) {
+    return sbRest('chat_messages?select=message,created_at&room_code=eq.UBM_ARENA_' +
+      encodeURIComponent(code) + '&order=id.desc&limit=1').then(function (res) {
+      if (!res || !res.ok || !Array.isArray(res.data) || !res.data.length) return null;
+      try {
+        var info = JSON.parse(res.data[0].message || '{}');
+        if (!info || info.code !== code) return null;
+        return info;
+      } catch (e) { return null; }
+    });
+  }
+  function arenaSbPush(code, row, u) {
+    return sbRest('chat_messages', {
+      method: 'POST', headers: { 'Prefer': 'return=minimal' },
+      body: { room_code: ('UBM_ARENA_' + code).slice(0, 32), user_id: sbUid(u),
+        nickname: String((u && u.nickname) || '아레나').slice(0, 24), char_id: 'arena',
+        message: JSON.stringify(row).slice(0, 200) }
+    });
+  }
+  function arenaSbRead(code) {
+    var p = sbRest('chat_messages?select=nickname,message,created_at&room_code=eq.UBM_ARENA_' +
+      encodeURIComponent(String(code || '').toUpperCase()) + '&order=id.desc&limit=40')
+      .then(function (res) {
+        if (!res || !res.ok || !Array.isArray(res.data)) return [];
+        var out = [];
+        res.data.forEach(function (r) {
+          try { out.push({ nick: String(r.nickname || ''), at: Number(r.created_at) * 1000 || 0, body: JSON.parse(r.message || '{}') }); } catch (e) {}
+        });
+        return out;
+      });
+    return Promise.race([p, new Promise(function (res) { setTimeout(function () { res([]); }, 1600); })]);
+  }
+
+  function apiArenaCreate(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    arenaPurge();
+    var size = Math.max(1, Math.min(5, parseInt((body && (body.teamSize || body.size)) || 5, 10) || 5));
+    var mapN = Math.max(1, Math.min(100, parseInt((body && body.map) || 1, 10) || 1));
+    var code = arenaCode();
+    while (arenaRoom(code)) code = arenaCode();
+    var r = {
+      code: code, size: size, map: mapN, hostId: u.id, status: 'lobby',
+      members: [{ uid: u.id, name: u.nickname, nickname: u.nickname, team: 0, bot: 0,
+        char: String((body && body.charId) || '').slice(0, 32), ready: 1 }],
+      state: { players: {}, hits: [] }, created: now(), updated: now()
+    };
+    arenaRooms()[code] = r;
+    save();
+    try { sbPublishArena(r, u); } catch (e) {}
+    return [200, { ok: true, room: arenaPublic(r, u.id) }];
+  }
+  function apiArenaJoin(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var code = String((body && body.code) || '').toUpperCase();
+    var r = arenaRoom(code);
+    if (!r) {
+      /* another device may have created it — ask Supabase for the code */
+      return sbFindArena(code).then(function (info) {
+        if (!info) return [404, { ok: false, error: 'no_room' }];
+        r = arenaRooms()[code] || { code: code, size: info.size || 5, map: info.map || 1,
+          hostId: null, status: 'lobby', members: [], state: { players: {}, hits: [] },
+          created: now(), updated: now() };
+        arenaRooms()[code] = r;
+        return joinMember(r, u, body);
+      });
+    }
+    return joinMember(r, u, body);
+  }
+  function joinMember(r, u, body) {
+    var cap = r.size * 2;
+    var mine = (r.members || []).filter(function (m) { return m.uid === u.id; })[0];
+    if (!mine) {
+      var humans = (r.members || []).filter(function (m) { return !m.bot; }).length;
+      if (humans >= cap) return [409, { ok: false, error: 'full' }];
+      var a = (r.members || []).filter(function (m) { return m.team === 0; }).length;
+      var b = (r.members || []).filter(function (m) { return m.team === 1; }).length;
+      r.members.push({ uid: u.id, name: u.nickname, nickname: u.nickname, team: a <= b ? 0 : 1,
+        bot: 0, char: String((body && body.charId) || '').slice(0, 32), ready: 1 });
+    }
+    r.updated = now();
+    save();
+    try {
+      sbPublishArena(r, u);
+      arenaSbPush(r.code, { t: 'j', n: u.nickname, tm: mine ? mine.team : 0,
+        c: String((body && body.charId) || '').slice(0, 16) }, u);
+    } catch (e) {}
+    return [200, { ok: true, room: arenaPublic(r, u.id) }];
+  }
+  function apiArenaState(code, headers) {
+    var u = sessionUser(headers);
+    var r = arenaRoom(code);
+    if (!r) return [404, { ok: false, error: 'no_room' }];
+    function local() { return [200, { ok: true, room: arenaPublic(r, u ? u.id : null) }]; }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return local();
+    return arenaSbRead(code).then(function (rows) {
+      if (!rows.length) return local();
+      var names = r.members.map(function (m) { return m.nickname; });
+      rows.forEach(function (x) {
+        var b = x.body || {};
+        if (b.t === 'j' && b.n && names.indexOf(b.n) < 0) {
+          names.push(b.n);
+          r.members.push({ uid: null, name: b.n, nickname: b.n, team: b.tm === 1 ? 1 : 0,
+            bot: 0, char: String(b.c || '').slice(0, 32), ready: 1 });
+        }
+      });
+      var humans = r.members.filter(function (m) { return !m.bot; }).length;
+      if (humans > r.size * 2) {
+        r.members = r.members.filter(function (m) { return m.bot; }).slice(0, r.size * 2);
+      }
+      return local();
+    }).catch(local);
+  }
+  function apiArenaBots(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var r = arenaRoom(body && body.code);
+    if (!r) return [404, { ok: false, error: 'no_room' }];
+    var names = BOT_NAMES, used = (r.members || []).map(function (m) { return m.nickname; });
+    var cap = r.size * 2, i = 0;
+    while (r.members.length < cap && i < names.length) {
+      var nm = names[i] + '봇'; i++;
+      if (used.indexOf(nm) >= 0) continue;
+      var a = r.members.filter(function (m) { return m.team === 0; }).length;
+      var b = r.members.filter(function (m) { return m.team === 1; }).length;
+      r.members.push({ uid: null, name: nm, nickname: nm, team: a <= b ? 0 : 1, bot: 1, char: '', ready: 1 });
+    }
+    r.updated = now(); save();
+    try { sbPublishArena(r, u); } catch (e) {}
+    return [200, { ok: true, room: arenaPublic(r, u.id) }];
+  }
+  function apiArenaStart(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var r = arenaRoom(body && body.code);
+    if (!r) return [404, { ok: false, error: 'no_room' }];
+    if (r.hostId != null && r.hostId !== u.id) return [403, { ok: false, error: 'not_host' }];
+    r.status = 'playing'; r.state = { players: {}, hits: [] }; r.updated = now();
+    save();
+    return [200, { ok: true, room: arenaPublic(r, u.id) }];
+  }
+  function apiArenaTick(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var code = String((body && body.code) || '').toUpperCase();
+    var r = arenaRoom(code);
+    if (!r) return [404, { ok: false, error: 'no_room' }];
+    var t = now();
+    var st = r.state || (r.state = { players: {}, hits: [] });
+    st.players = st.players || {};
+    var name = String((body && body.name) || u.nickname).slice(0, 24);
+    st.players[name] = { name: name, team: body.team, char: String(body.charId || '').slice(0, 32),
+      x: body.x, y: body.y, hp: body.hp, gems: body.gems, alive: !!body.alive, score: body.score, at: t };
+    st.hits = (st.hits || []).filter(function (h) { return t - (h.at || 0) < 2000; });
+    (body.hits || []).slice(0, 6).forEach(function (h) {
+      st.hits.push({ from: name, target: String(h.target || '').slice(0, 24), damage: Number(h.damage) || 0, at: t });
+    });
+    Object.keys(st.players).forEach(function (k) { if (t - (st.players[k].at || 0) > 8000) delete st.players[k]; });
+    st.hits = st.hits.slice(-40);
+    r.updated = t; save();
+    function localAnswer() {
+      var others = Object.keys(st.players).filter(function (k) { return k !== name; }).map(function (k) { return st.players[k]; });
+      var mine = st.hits.filter(function (h) { return h.target === name; });
+      return [200, { ok: true, others: others, hits: mine, code: r.code, live: false }];
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return localAnswer();
+    /* cross-device: publish this snapshot and read everyone else's */
+    arenaSbPush(code, { t: 's', n: name, tm: body.team, c: String(body.charId || '').slice(0, 16),
+      x: Math.round((Number(body.x) || 0) * 10) / 10, y: Math.round((Number(body.y) || 0) * 10) / 10,
+      hp: Math.round(Number(body.hp) || 0), g: Number(body.gems) || 0, a: body.alive ? 1 : 0,
+      sc: Number(body.score) || 0 }, u);
+    (body.hits || []).slice(0, 4).forEach(function (h) {
+      arenaSbPush(code, { t: 'h', f: name, tg: String(h.target || '').slice(0, 20), d: Math.round(Number(h.damage) || 0) }, u);
+    });
+    return arenaSbRead(code).then(function (rows) {
+      if (!rows.length) return localAnswer();
+      var seen = {}, remote = [], hits = [];
+      rows.forEach(function (x) {
+        var b = x.body || {};
+        if (b.t === 's' && b.n && b.n !== name && !seen[b.n]) {
+          seen[b.n] = true;
+          remote.push({ name: b.n, team: b.tm, char: b.c, x: b.x, y: b.y, hp: b.hp, gems: b.g, alive: !!b.a, score: b.sc, remote: true });
+        }
+        if (b.t === 'h' && b.tg === name && Date.now() - x.at < 2500) hits.push({ from: b.f, target: name, damage: b.d, at: x.at });
+      });
+      return [200, { ok: true, others: remote, hits: hits, code: r.code, live: true }];
+    }).catch(localAnswer);
+  }
+
+  function apiArenaFinish(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var r = arenaRoom(body && body.code);
+    if (!r) return [404, { ok: false, error: 'no_room' }];
+    var st = r.state || (r.state = {});
+    st.results = st.results || {};
+    st.results[u.nickname] = { score: parseInt(body.score || 0, 10) || 0, win: !!body.win, at: now() };
+    r.updated = now(); save();
+    return [200, { ok: true, results: st.results }];
+  }
+  function apiArenaLeave(body, headers) {
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var code = String((body && body.code) || '').toUpperCase();
+    var r = arenaRoom(code);
+    if (!r) return [200, { ok: true }];
+    r.members = (r.members || []).filter(function (m) { return m.uid !== u.id; });
+    var humans = r.members.filter(function (m) { return !m.bot; });
+    if (!humans.length) delete arenaRooms()[code];
+    else { if (r.hostId === u.id) r.hostId = humans[0].uid; r.updated = now(); }
+    save();
+    return [200, { ok: true }];
+  }
+
   /* ------------------------------------------------------------- routing -- */
   function handle(method, path, body, headers) {
     var q = '';
@@ -1458,6 +1717,15 @@
       if (method === 'DELETE') return apiCustomSongsDelete(sid, headers);
       return [405, { ok: false, error: 'method' }];
     }
+    if (path === 'arena/create' && method === 'POST') return apiArenaCreate(body, headers);
+    if (path === 'arena/join' && method === 'POST') return apiArenaJoin(body, headers);
+    if (path === 'arena/bots' && method === 'POST') return apiArenaBots(body, headers);
+    if (path === 'arena/start' && method === 'POST') return apiArenaStart(body, headers);
+    if (path === 'arena/tick' && method === 'POST') return apiArenaTick(body, headers);
+    if (path === 'arena/hit' && method === 'POST') return apiArenaTick(body, headers);
+    if (path === 'arena/finish' && method === 'POST') return apiArenaFinish(body, headers);
+    if (path === 'arena/leave' && method === 'POST') return apiArenaLeave(body, headers);
+    if (path.indexOf('arena/room/') === 0) return apiArenaState(decodeURIComponent(path.slice('arena/room/'.length)), headers);
     if (path === 'room/create' && method === 'POST') return apiRoomCreate(body, headers);
     if (path === 'room/join' && method === 'POST') return apiRoomJoin(body, headers);
     if (path === 'room/select_song' && method === 'POST') return apiRoomSelect(body, headers);
