@@ -103,7 +103,11 @@
     var veil = $('#v8MaintVeil');
     if (m.open && !m.bypass && st) {
       if (!veil) veil = injectMaintVeil();
-      if (veil) { veil.hidden = false; }
+      if (veil) {
+        veil.hidden = false;
+        var mv = $('#v8MvClock');
+        if (mv) mv.textContent = countdown(m.msLeft);
+      }
     } else if (veil) veil.hidden = true;
   }
   function countdown(ms) {
