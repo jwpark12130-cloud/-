@@ -1228,6 +1228,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 .v7-chat-x{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.16);
   background:rgba(255,255,255,.06);color:#dfe6ff;font-size:13px;cursor:pointer}
 .v7-chat-note{margin:0 0 6px;font-size:9px;color:#ffd166;line-height:1.4}
+.v7-chat-note.on{color:#6ef2c8}
 .v7-chat-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;
   padding:4px 2px 8px;scrollbar-width:thin}
 .v7-chat-empty{margin:auto;text-align:center;font-size:10.5px;color:#7b85a8;line-height:1.6}

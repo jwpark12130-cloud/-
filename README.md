@@ -1,11 +1,13 @@
-# Uvimmuwan beat · Android APK v7.2
+# Uvimmuwan beat · Android APK v7.3
 
 `@유뷤무환11` 채널 곡 33개에 **AI 오리지널 피아노 12곡**을 더한 4레인 리듬 게임을 안드로이드 WebView 앱으로 감쌌습니다.
-**인터넷 없이 100% 오프라인**으로 실행되고, 계정·기록·캐릭터·칭호·자작곡까지 전부 기기 안에 저장됩니다.
+**인터넷이 없어도 100% 오프라인**으로 실행되고, 계정·기록·캐릭터·칭호·자작곡까지 전부 기기 안에 저장됩니다.
+v7.3부터는 **인터넷이 있으면 Supabase 서버에 연결**되어 채팅·관리자 공지/이벤트·점수 랭킹이 실시간으로 오갑니다
+(연결이 끊기면 자동으로 기기 안 저장으로 돌아갑니다).
 
 ## 받는 방법
 
-1. Releases 탭에서 최신 `ubimuhwan-rhythm-v7.2.apk`를 내려받습니다.
+1. Releases 탭에서 최신 `ubimuhwan-rhythm-v7.3.apk`를 내려받습니다.
    <https://github.com/jwpark12130-cloud/-/releases/latest>
 2. 휴대폰에서 파일을 열고, "출처를 알 수 없는 앱 설치"를 이 앱에만 허용해 설치합니다.
    (v4.0·v6.0이 이미 설치되어 있으면 지우지 않고 그대로 업데이트됩니다 — 같은 키로 signed)
@@ -57,9 +59,15 @@ app/src/main/java/com/ubimuhwan/rhythm/MainActivity.java   전체화면 WebView
 ci/build-apk.yml    GitHub Actions 워크플로
 ```
 
-`offline_api.js`가 처리하는 API: `load`, `register`, `login`, `logout`, `me`, `save`, `score`,
-`leaderboard`, `song_leaderboard/<곡>`, `custom_songs`, `events`, `event/claim`, `tokens/info`, `tokens/buy`, `chat`,
-`room/create|join|<code>|select_song|bots|start|score|leave`, `redeem`(오프라인 안내만).
+`offline_api.js`가 처리하는 API: `load`, `register`, `login`, `logout`, `me`, `save`, `score`, `finish`,
+`leaderboard`/`rank`, `song_leaderboard/<곡>`/`song_rank/<곡>`, `custom_songs`, `events`, `event/claim`,
+`tokens/info`, `tokens/buy`, `chat`, `chat/rooms`,
+`room/create|join|<code>|select_song|bots|start|score|leave`, `redeem`(UBM1. 연동 코드만 로컬 검증).
+
+서버(Supabase `https://lzhfccqzbgjyqbsxadql.supabase.co`)로 나가는 요청은 네 가지뿐입니다:
+`chat_rooms`·`chat_messages`(채팅/방), `admin_events`(관리자 공지·이벤트), `player_scores`(개인 최고 점수).
+공개 **publishable** 키만 앱에 들어가고 `apikey` 헤더로만 보냅니다. 비밀(`sb_secret_`) 키는 어떤 파일에도 없습니다.
+서버가 없거나 표가 없으면 그 요청은 조용히 실패하고 위의 `localStorage` 경로가 대신 답합니다.
 계정·세션·설정·최고기록·진행도·공유곡·방 상태·이벤트 수령은 모두
 `localStorage`의 `rhythm.offline.v1` 한 곳에 들어갑니다.
 

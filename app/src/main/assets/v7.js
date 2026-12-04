@@ -1922,7 +1922,16 @@
       });
       if (msgs.length) chatScroll();
       var note = $('#v7ChatNote');
-      if (note) note.style.display = chat.offline ? '' : 'none';
+      if (note) {
+        note.style.display = '';
+        if (chat.offline) {
+          note.className = 'v7-chat-note';
+          note.innerHTML = '📴 오프라인 · AI 라이벌이 답해요. 서버에 연결되면 친구와 실시간으로 대화돼요.';
+        } else {
+          note.className = 'v7-chat-note on';
+          note.innerHTML = '🌐 실시간 채팅 연결됨 · 같은 방 코드를 넣은 친구와 바로 대화돼요';
+        }
+      }
     }).catch(function () {});
   }
   function sendChat() {

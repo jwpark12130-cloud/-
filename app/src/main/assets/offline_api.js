@@ -48,6 +48,112 @@
 
   var nativeFetch = (typeof window.fetch === 'function') ? window.fetch.bind(window) : null;
 
+  /* --------------------------------------------------------- supabase ---- */
+  /* v7.3: live server. Only the PUBLIC publishable key ships in the app; the
+     secret key never appears in any asset. Every call falls back to the
+     on-device data when the server is unreachable, so the game keeps working
+     with no internet at all. */
+  var SB_URL = 'https://lzhfccqzbgjyqbsxadql.supabase.co';
+  var SB_KEY = 'sb_publishable_1xMjSjccvKiUup-EAa1JGw_0Kiz3Sgd';
+  var SB_TTL = 7000;
+  var sbState = { ok: null, at: 0, calls: 0, errors: 0 };
+
+  function sbHeaders(extra) {
+    /* Supabase의 새 publishable 키는 `apikey` 헤더로만 보낸다. Authorization:
+       Bearer 에 실으면 JWT가 아니라고 거부당한다(401). */
+    var h = {
+      apikey: SB_KEY,
+      Accept: 'application/json',
+      'Content-Type': 'application/json'
+    };
+    if (extra) {
+      for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) h[k] = extra[k];
+    }
+    return h;
+  }
+
+  function sbNote(ok) {
+    sbState.ok = !!ok;
+    sbState.at = now();
+    sbState.calls += 1;
+    if (!ok) sbState.errors += 1;
+  }
+
+  /* One REST call against `/rest/v1/<path>`. Resolves `{ ok, status, data }`
+     and never rejects: a timeout, a network error or a non-2xx answer is just
+     `ok:false`, which is what makes the local fallback below possible. */
+  function sbRest(path, opt) {
+    if (!nativeFetch) return Promise.resolve({ ok: false, status: 0, data: null });
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return Promise.resolve({ ok: false, status: 0, data: null, offline: true });
+    }
+    opt = opt || {};
+    var init = { method: opt.method || 'GET', headers: sbHeaders(opt.headers), cache: 'no-store', mode: 'cors' };
+    if (opt.body !== undefined) init.body = JSON.stringify(opt.body);
+    var ctl = null, timer = 0;
+    try {
+      if (typeof AbortController === 'function') {
+        ctl = new AbortController();
+        init.signal = ctl.signal;
+        timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, SB_TTL);
+      }
+    } catch (e) { ctl = null; }
+    var pending;
+    try {
+      pending = nativeFetch(SB_URL + '/rest/v1/' + path, init);
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+      sbNote(false);
+      return Promise.resolve({ ok: false, status: 0, data: null });
+    }
+    function done(res) {
+      if (timer) clearTimeout(timer);
+      var ok = !!(res && res.ok && res.status >= 200 && res.status < 300);
+      var reader = (res && typeof res.text === 'function') ? res.text() : Promise.resolve('');
+      return reader.then(function (raw) {
+        var data = null;
+        if (raw) { try { data = JSON.parse(raw); } catch (e) { data = null; } }
+        sbNote(ok);
+        return { ok: ok, status: (res && res.status) || 0, data: data };
+      }, function () {
+        sbNote(false);
+        return { ok: false, status: (res && res.status) || 0, data: null };
+      });
+    }
+    return pending.then(done, function () {
+      if (timer) clearTimeout(timer);
+      sbNote(false);
+      return { ok: false, status: 0, data: null };
+    }).catch(function () {
+      if (timer) clearTimeout(timer);
+      sbNote(false);
+      return { ok: false, status: 0, data: null };
+    });
+  }
+
+  /* remote() resolves the answer, or null when the server could not give a
+     usable one - then local() answers from this phone instead. */
+  function withFallback(remote, local) {
+    var p;
+    try { p = remote(); } catch (e) { p = null; }
+    return Promise.resolve(p).then(function (r) { return r || local(); })
+      .catch(function () { return local(); });
+  }
+
+  function sbAt(iso) {
+    var t = Date.parse(iso || '');
+    return isFinite(t) ? Math.round(t / 1000) : Math.round(now() / 1000);
+  }
+  function sbTime(iso) {
+    var t = Date.parse(iso || '');
+    if (!isFinite(t)) return '';
+    var d = new Date(t);
+    return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function sbEnc(v) { return encodeURIComponent(String(v == null ? '' : v)); }
+  function sbUid(u) { return u ? String(u.id) : ''; }
+  function sbRoomKey(room) { return String(room || '').toUpperCase().slice(0, 12) || 'LOBBY'; }
+
   function now() { return Date.now(); }
   function round1(n) { return Math.round((n || 0) * 10) / 10; }
   function today() {
@@ -241,13 +347,37 @@
   }
 
   /* ------------------------------------------------------------- accounts */
+  /* 공지: 관리자 APK가 발행한 admin_events(kind='notice')를 서버에서 먼저 읽고,
+     서버에 닿지 않으면 이 기기의 값으로 답한다. */
+  function sbNotices() {
+    return sbRest('admin_events?select=id,kind,title,body,created_at&active=eq.true&kind=eq.notice&order=created_at.desc&limit=5')
+      .then(function (r) { return (r.ok && Array.isArray(r.data)) ? r.data : null; })
+      .catch(function () { return null; });
+  }
   function apiLoad() {
-    return [200, {
-      ok: true,
-      announcements: [],
-      has_users: db.users.length > 0,
-      server: today()
-    }];
+    return withFallback(function () {
+      return sbNotices().then(function (rows) {
+        if (rows === null) return null;
+        return [200, {
+          ok: true,
+          announcements: rows.map(function (n) {
+            var head = String(n.title || '').trim();
+            var tail = String(n.body || '').trim();
+            return { id: n.id, text: tail && tail !== head ? head + ' · ' + tail : head, at: sbTime(n.created_at) };
+          }),
+          has_users: db.users.length > 0,
+          server: today(),
+          live: true
+        }];
+      });
+    }, function () {
+      return [200, {
+        ok: true,
+        announcements: [],
+        has_users: db.users.length > 0,
+        server: today()
+      }];
+    });
   }
 
   function apiRegister(body) {
@@ -309,7 +439,41 @@
     return [200, { ok: true, user: userPublic(u) }];
   }
 
-  function apiScore(body, headers) {
+  /* 서버 랭킹 표(player_scores)에 개인 최고 기록을 올린다(같은 곡·모드·난이도는
+     더 높은 점수만 남긴다). 실패는 게임 진행을 막지 않는다. */
+  function sbScoreRow(u, body) {
+    body = body || {};
+    return {
+      user_id: sbUid(u),
+      nickname: String(u.nickname || '').slice(0, 24),
+      song_id: String(body.song || body.song_id || '').slice(0, 80),
+      mode: String(body.mode || 'solo').slice(0, 20),
+      diff: String(body.diff || 'normal').slice(0, 16),
+      score: Math.max(0, Math.min(Math.round(Number(body.score) || 0), 10000000)),
+      acc: round1(Number(body.acc) || 0),
+      grade: String(body.grade || 'F').slice(0, 4),
+      updated_at: new Date().toISOString()
+    };
+  }
+  function sbScoreUpsert(u, body) {
+    var row = sbScoreRow(u, body);
+    if (!row.song_id) return Promise.resolve(false);
+    /* 이미 서버에 더 높은 기록이 있으면 덮어쓰지 않는다(업서트는 값을 그대로 넣기 때문에). */
+    var probe = 'player_scores?select=score&user_id=eq.' + sbEnc(row.user_id) +
+      '&song_id=eq.' + sbEnc(row.song_id) + '&mode=eq.' + sbEnc(row.mode) + '&diff=eq.' + sbEnc(row.diff);
+    return sbRest(probe).then(function (r) {
+      if (r.ok && Array.isArray(r.data) && r.data.length && (Number(r.data[0].score) || 0) >= row.score) {
+        return true;
+      }
+      return sbRest('player_scores?on_conflict=user_id,song_id,mode,diff', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: row
+      }).then(function (x) { return x.ok; });
+    }).catch(function () { return false; });
+  }
+
+  function apiScore(body, headers, isFinish) {
     var u = sessionUser(headers);
     if (!u) return [401, { ok: false, error: 'no_session' }];
     body = body || {};
@@ -331,10 +495,38 @@
     u.plays += 1;
     u.seen = now();
     save();
-    return [200, { ok: true }];
+    var local = [200, { ok: true }];
+    return withFallback(function () {
+      return sbScoreUpsert(u, body).then(function (ok) { return ok ? local : null; });
+    }, function () { return local; });
   }
 
-  function apiLeaderboard(q) {
+  /* ------------------------------------------ rankings (live + local) ---- */
+  /* 서버 top 기록을 한 사람당 하나로 줄여 25줄까지 돌려준다. */
+  function sbTopScores() {
+    return sbRest('player_scores?select=user_id,nickname,score,updated_at&order=score.desc&limit=120')
+      .then(function (r) {
+        if (!r.ok || !Array.isArray(r.data) || !r.data.length) return null;
+        var seen = {}, rows = [];
+        r.data.forEach(function (s) {
+          var key = String(s.user_id || '');
+          if (!key || seen[key]) return;
+          seen[key] = 1;
+          rows.push({
+            id: /^\d+$/.test(key) ? Number(key) : key,
+            uid: key,
+            nickname: String(s.nickname || '플레이어'),
+            rp: 0, tier: '',
+            score: Number(s.score) || 0,
+            games: 1, song: '', live: true
+          });
+        });
+        return rows.slice(0, 25);
+      })
+      .catch(function () { return null; });
+  }
+
+  function localLeaderboard(q) {
     var by = queryParam(q, 'by') === 'score' ? 'score' : 'rp';
     var rows = [];
     RIVALS.forEach(function (r) {
@@ -359,8 +551,30 @@
     return [200, { ok: true, rows: rows.slice(0, 25) }];
   }
 
-  function apiSongLeaderboard(rawKey) {
-    var key = String(rawKey || '');
+  function apiLeaderboard(q) {
+    var by = queryParam(q, 'by') === 'score' ? 'score' : 'rp';
+    /* RP 순위는 이 휴대폰 계정에만 있는 값이라 서버에 없다.
+       점수 순위만 실제 플레이어 기록(player_scores)으로 계산한다. */
+    if (by !== 'score') return localLeaderboard(q);
+    return withFallback(function () {
+      return sbTopScores().then(function (rows) {
+        if (rows === null) return null;
+        /* 내 기기 기록 중 서버에 아직 안 올라간 것이 있으면 같이 보여준다 */
+        var have = {};
+        rows.forEach(function (r) { have[r.uid] = 1; });
+        db.users.forEach(function (u) {
+          if (have[String(u.id)]) return;
+          var best = bestScore(u);
+          if (!best) return;
+          rows.push({ id: u.id, uid: String(u.id), nickname: u.nickname, rp: u.rp, tier: tierOf(u.rp), score: best, games: u.scores.length, song: '', mine: true });
+        });
+        rows.sort(function (a, b) { return (b.score - a.score) || (b.games - a.games); });
+        return [200, { ok: true, live: true, rows: rows.slice(0, 25) }];
+      });
+    }, function () { return localLeaderboard(q); });
+  }
+
+  function localSongLeaderboard(key) {
     var rows = [];
     db.users.forEach(function (u) {
       var b = bestOnSong(u, key);
@@ -381,6 +595,35 @@
       }
     }
     return [200, { ok: true, song: key, title: title, total: rows.length, rows: rows.slice(0, 25) }];
+  }
+
+  function apiSongLeaderboard(rawKey, headers) {
+    var key = String(rawKey || '');
+    var u = sessionUser(headers);
+    var myUid = sbUid(u);
+    if (!key) return [400, { ok: false, error: 'bad_song' }];
+    return withFallback(function () {
+      return sbRest('player_scores?select=user_id,nickname,score,acc,grade,diff,mode,updated_at' +
+        '&song_id=eq.' + sbEnc(key) + '&order=score.desc&limit=25')
+        .then(function (r) {
+          if (!r.ok || !Array.isArray(r.data) || !r.data.length) return null;
+          var rows = r.data.map(function (s) {
+            return {
+              nickname: String(s.nickname || '플레이어'),
+              score: Number(s.score) || 0,
+              acc: round1(Number(s.acc) || 0),
+              grade: String(s.grade || 'F'),
+              diff: String(s.diff || ''),
+              note: String(s.mode || ''),
+              combo: 0,
+              at: sbAt(s.updated_at),
+              mine: !!myUid && myUid === String(s.user_id)
+            };
+          });
+          var info = songInfo(key);
+          return [200, { ok: true, live: true, song: key, title: info ? info.title : '', total: rows.length, rows: rows }];
+        });
+    }, function () { return localSongLeaderboard(key); });
   }
 
   /* --------------------------------------------------------- shared songs */
@@ -661,31 +904,54 @@
              reward_item: e.reward_item || '', period: '상시 진행', starts: e.starts || 0,
              ends: e.ends || 0, claimed: !!claimed };
   }
-  function apiEvents(headers) {
-    load(); ensureEvents();
-    var u = sessionUser(headers);
+  function localEvents(u) {
     var out = [];
     db.events.forEach(function (e) {
       if (!e.active) return;
       var claimed = !!(u && u.claims && u.claims[e.id]);
       out.push(eventJson(e, claimed));
     });
-    return [200, { ok: true, events: out, offline: true }];
+    return out;
   }
-  function apiEventClaim(body, headers) {
+  /* 관리자 APK가 올린 이벤트(admin_events, kind='event') */
+  function sbEvents() {
+    return sbRest('admin_events?select=id,kind,title,body,gems,tokens,active,created_at&active=eq.true&kind=eq.event&order=created_at.desc&limit=20')
+      .then(function (r) { return (r.ok && Array.isArray(r.data)) ? r.data : null; })
+      .catch(function () { return null; });
+  }
+  function apiEvents(headers) {
     load(); ensureEvents();
     var u = sessionUser(headers);
-    if (!u) return [401, { ok: false, error: 'no_session' }];
-    var eid = parseInt(body && body.id, 10) || 0;
-    var ev = null;
-    db.events.forEach(function (e) { if (e.id === eid && e.active) ev = e; });
-    if (!ev) return [404, { ok: false, error: 'no_event' }];
+    return withFallback(function () {
+      return sbEvents().then(function (rows) {
+        if (rows === null) return null;
+        var out = localEvents(u);
+        rows.forEach(function (e) {
+          if (!e.id) return;
+          var claimed = !!(u && u.claims && u.claims[String(e.id)]);
+          out.push({
+            id: String(e.id), title: String(e.title || '이벤트'), body: String(e.body || ''),
+            reward_gems: Number(e.gems) || 0, reward_item: '', period: '상시 진행',
+            starts: 0, ends: 0, claimed: claimed, live: true
+          });
+        });
+        return [200, { ok: true, offline: false, live: true, server: 'supabase', events: out }];
+      });
+    }, function () {
+      return [200, { ok: true, events: localEvents(u), offline: true }];
+    });
+  }
+
+  /* 보상 지급: 이 기기의 계정(progress/localStorage)에 보석·아이템을 더하고
+     받은 이벤트 id를 계정별로 기록해 두 번 받지 못하게 한다. */
+  function applyClaim(u, ev) {
+    var eid = String(ev.id);
     if (!u.claims) u.claims = {};
-    if (u.claims[eid]) return [409, { ok: false, error: 'already' }];
+    if (u.claims[eid]) return false;
     u.claims[eid] = now();
     var p = (u.progress && typeof u.progress === 'object') ? u.progress : {};
     var pg = typeof p.gems === 'number' ? p.gems : (typeof u.gems === 'number' ? u.gems : 0);
-    pg = Math.max(0, Math.min(Math.round(pg) + (ev.reward_gems || 0), 10000000));
+    pg = Math.max(0, Math.min(Math.round(pg) + (Number(ev.reward_gems) || 0), 10000000));
     p.gems = pg;
     u.progress = p;
     u.gems = pg;
@@ -694,7 +960,38 @@
       p.items[ev.reward_item] = (parseInt(p.items[ev.reward_item], 10) || 0) + 1;
     }
     save();
-    return [200, { ok: true, user: userPublic(u), progress: p, event: eventJson(ev, true) }];
+    return true;
+  }
+
+  function apiEventClaim(body, headers) {
+    load(); ensureEvents();
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var raw = (body && body.id != null) ? String(body.id) : '';
+    if (!raw) return [404, { ok: false, error: 'no_event' }];
+    var ev = null;
+    db.events.forEach(function (e) { if (String(e.id) === raw && e.active) ev = e; });
+    if (ev) {
+      if (!applyClaim(u, ev)) return [409, { ok: false, error: 'already' }];
+      return [200, { ok: true, user: userPublic(u), progress: u.progress, event: eventJson(ev, true) }];
+    }
+    /* 서버 이벤트 수령 */
+    return withFallback(function () {
+      return sbRest('admin_events?select=id,title,body,gems,tokens,active&id=eq.' + sbEnc(raw) + '&active=eq.true')
+        .then(function (r) {
+          if (!r.ok || !Array.isArray(r.data)) return null;
+          var row = r.data[0];
+          if (!row) return [404, { ok: false, error: 'no_event' }];
+          var live = { id: String(row.id), title: String(row.title || '이벤트'), body: String(row.body || ''),
+                       reward_gems: Number(row.gems) || 0, reward_item: '', starts: 0, ends: 0 };
+          if (!applyClaim(u, live)) {
+            return [409, { ok: false, error: 'already', user: userPublic(u), progress: u.progress }];
+          }
+          return [200, { ok: true, live: true, user: userPublic(u), progress: u.progress, event: eventJson(live, true) }];
+        });
+    }, function () {
+      return [404, { ok: false, error: 'no_event' }];
+    });
   }
 
   /* ------------------------------------------------- awakening tokens ---- */
@@ -753,12 +1050,162 @@
     '각성했어? 나도 모으는 중', '리듬 감 좋은데?', '한 판 더 하자', '오늘 보스 깼다!',
     'NEON GALAXY 어려워 ㅠㅠ', '같이 방 만들래?'];
 
+  /* ------------------------------------------------ chat · supabase ------ */
+  /* chat_rooms = 방 목록, chat_messages = 메시지. 방 코드가 없으면 전체 로비로
+     보고 'LOBBY' 방에 모은다. */
+  function sbChatList(room, after, u) {
+    var code = sbRoomKey(room);
+    var uid = sbUid(u);
+    var base = 'chat_messages?select=id,room_code,user_id,nickname,char_id,message,created_at' +
+      '&room_code=eq.' + sbEnc(code) + '&limit=60';
+    var path = base + (after ? '&id=gt.' + Math.round(after) + '&order=id.asc' : '&order=id.desc');
+    return sbRest(path).then(function (r) {
+      if (!r.ok || !Array.isArray(r.data)) return null;
+      var rows = r.data.slice();
+      if (!after) rows.reverse();
+      return [200, {
+        ok: true, offline: false, live: true, server: 'supabase', room: String(room || ''),
+        messages: rows.map(function (m) {
+          return {
+            id: Number(m.id) || 0, nickname: String(m.nickname || ''), char_id: String(m.char_id || ''),
+            message: String(m.message || ''), at: sbAt(m.created_at),
+            mine: !!uid && String(m.user_id) === uid
+          };
+        })
+      }];
+    }).catch(function () { return null; });
+  }
+
+  function sbChatSend(u, room, charId, text) {
+    var row = {
+      room_code: sbRoomKey(room), user_id: sbUid(u), nickname: String(u.nickname || '').slice(0, 24),
+      char_id: String(charId || 'siwoo').slice(0, 20), message: String(text).slice(0, 200)
+    };
+    return sbRest('chat_messages', {
+      method: 'POST', headers: { Prefer: 'return=representation' }, body: row
+    }).then(function (r) {
+      if (!r.ok) return null;
+      var m = Array.isArray(r.data) ? r.data[0] : null;
+      if (!m) return null;
+      return [200, {
+        ok: true, offline: false, live: true, server: 'supabase', reply: null,
+        message: { id: Number(m.id) || 0, nickname: String(m.nickname || ''), char_id: String(m.char_id || ''),
+                   message: String(m.message || ''), at: sbAt(m.created_at), mine: true }
+      }];
+    }).catch(function () { return null; });
+  }
+
+  function sbRoomRow(r, uid) {
+    return {
+      code: r.code, title: r.title || '', created_at: sbAt(r.created_at),
+      mine: !!uid && String(r.creator) === uid,
+      last_at: 0, last_text: '', messages: 0, live: true
+    };
+  }
+  function sbChatRoom(codeWanted, u) {
+    var uid = sbUid(u);
+    return sbRest('chat_rooms?select=code,title,creator,created_at&code=eq.' + sbEnc(codeWanted))
+      .then(function (r) {
+        if (!r.ok || !Array.isArray(r.data)) return null;
+        var row = r.data[0] || null;
+        if (row) {
+          return [200, { ok: true, offline: false, live: true, server: 'supabase', exists: true, room: sbRoomRow(row, uid) }];
+        }
+        return [200, { ok: true, offline: false, live: true, server: 'supabase', exists: false, room: null }];
+      }).catch(function () { return null; });
+  }
+
+  function sbChatRooms(u) {
+    var uid = sbUid(u);
+    if (!uid) return Promise.resolve([200, { ok: true, offline: false, live: true, server: 'supabase', rooms: [] }]);
+    return sbRest('chat_rooms?select=code,title,creator,created_at&order=created_at.desc&limit=30')
+      .then(function (r) {
+        if (!r.ok || !Array.isArray(r.data)) return null;
+        var rows = r.data.map(function (x) { return sbRoomRow(x, uid); });
+        if (!rows.length) return [200, { ok: true, offline: false, live: true, server: 'supabase', rooms: [] }];
+        var codes = rows.map(function (x) { return x.code; });
+        return sbRest('chat_messages?select=room_code,message,created_at&order=id.desc&limit=200&room_code=in.(' +
+          codes.map(sbEnc).join(',') + ')')
+          .then(function (m) {
+            var last = {};
+            if (m.ok && Array.isArray(m.data)) {
+              m.data.slice().reverse().forEach(function (msg) {
+                last[msg.room_code] = { at: sbAt(msg.created_at), text: String(msg.message || '').slice(0, 60), n: (last[msg.room_code] ? last[msg.room_code].n : 0) + 1 };
+              });
+            }
+            rows.forEach(function (row) {
+              var l = last[row.code];
+              if (l) { row.last_at = l.at; row.last_text = l.text; row.messages = l.n; }
+            });
+            rows.sort(function (a, b) { return (b.last_at - a.last_at) || (b.created_at - a.created_at); });
+            return [200, { ok: true, offline: false, live: true, server: 'supabase', rooms: rows }];
+          }).catch(function () {
+            return [200, { ok: true, offline: false, live: true, server: 'supabase', rooms: rows }];
+          });
+      }).catch(function () { return null; });
+  }
+
+  function sbInsertRoom(u, code, title) {
+    return sbRest('chat_rooms', {
+      method: 'POST', headers: { Prefer: 'return=representation' },
+      body: { code: code, title: String(title || (u.nickname + '의 방')).slice(0, 30), creator: sbUid(u) }
+    });
+  }
+
+  function sbChatPost(u, body) {
+    var wanted = String((body && body.code) || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    var title = String((body && body.title) || '').trim().slice(0, 30);
+    if (wanted) {
+      return sbChatRoom(wanted, u).then(function (found) {
+        if (!found) return null;
+        if (found[1].room) {
+          found[1].created = false;
+          return found;
+        }
+        if (!(body && body.create)) {
+          return [200, { ok: false, offline: false, live: true, error: 'not_found' }];
+        }
+        return sbCreateRoom(u, wanted, title);
+      }).catch(function () { return null; });
+    }
+    return sbCreateRoom(u, '', title);
+  }
+
+  function sbCreateRoom(u, code, title) {
+    var tries = code ? 1 : 6;
+    var uid = sbUid(u);
+    function attempt(n) {
+      var pick = code;
+      if (!pick) {
+        pick = '';
+        for (var i = 0; i < 6; i++) pick += ROOM_CHARS.charAt(Math.floor(Math.random() * ROOM_CHARS.length));
+      }
+      return sbInsertRoom(u, pick, title).then(function (r) {
+        if (r.ok) {
+          var row = Array.isArray(r.data) ? r.data[0] : null;
+          var room = row ? sbRoomRow(row, uid) : { code: pick, title: title || (u.nickname + '의 방'), created_at: Math.round(now() / 1000), mine: true, last_at: 0, last_text: '', messages: 0, live: true };
+          return [200, { ok: true, offline: false, live: true, server: 'supabase', created: true, room: room }];
+        }
+        /* 409 = 이미 있는 코드 → 새 코드로 한 번 더 */
+        if (r.status === 409 && !code && n < tries) return attempt(n + 1);
+        return null;
+      }).catch(function () { return null; });
+    }
+    return attempt(0);
+  }
+
   function chatList(q, headers) {
     load();
-    if (!Array.isArray(db.chat)) db.chat = [];
     var room = queryParam(q, 'room') || '';
     var after = parseInt(queryParam(q, 'after') || '0', 10) || 0;
     var u = sessionUser(headers);
+    return withFallback(function () { return sbChatList(room, after, u); }, function () {
+      return localChatList(room, after, u);
+    });
+  }
+
+  function localChatList(room, after, u) {
+    if (!Array.isArray(db.chat)) db.chat = [];
     var rows = db.chat.filter(function (m) { return m.room === room && m.id > after; })
       .sort(function (a, b) { return a.id - b.id; }).slice(-60);
     return [200, { ok: true, offline: true, room: room, messages: rows.map(function (m) {
@@ -775,14 +1222,7 @@
     return m;
   }
 
-  function apiChatSend(body, headers) {
-    load();
-    var u = sessionUser(headers);
-    if (!u) return [401, { ok: false, error: 'no_session' }];
-    var text = String((body && body.message) || '').trim().slice(0, 200);
-    if (!text) return [400, { ok: false, error: 'empty' }];
-    var room = String((body && body.room) || '').slice(0, 12);
-    var charId = String((body && body.char_id) || '').slice(0, 20);
+  function localChatSend(u, charId, text, room) {
     var m = chatPush(u.id, u.nickname, charId, text, room);
     /* an AI rival answers now and then so the offline lobby feels alive */
     var reply = null;
@@ -796,6 +1236,21 @@
     return [200, { ok: true, offline: true,
       message: { id: m.id, nickname: m.nick, char_id: m.char, message: m.text, at: m.at, mine: true },
       reply: reply ? { id: reply.id, nickname: reply.nick, char_id: reply.char, message: reply.text, at: reply.at, mine: false } : null }];
+  }
+
+  function apiChatSend(body, headers) {
+    load();
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var text = String((body && body.message) || '').trim().slice(0, 200);
+    if (!text) return [400, { ok: false, error: 'empty' }];
+    var room = String((body && body.room) || '').slice(0, 12);
+    var charId = String((body && body.char_id) || '').slice(0, 20);
+    return withFallback(function () {
+      return sbChatSend(u, room, charId, text);
+    }, function () {
+      return localChatSend(u, charId, text, room);
+    });
   }
 
   /* chat rooms (create / join / recent) — mirrors GET|POST api/chat/rooms */
@@ -812,9 +1267,7 @@
       last_at: last ? last.at : 0, last_text: last ? String(last.text).slice(0, 60) : '', messages: count };
   }
 
-  function chatRoomsList(q, headers) {
-    load();
-    var u = sessionUser(headers);
+  function localChatRoomsList(q, u) {
     var code = (queryParam(q, 'code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
     if (code) {
       var hit = (db.chatRooms || []).filter(function (r) { return r.code === code; })[0];
@@ -828,10 +1281,18 @@
     return [200, { ok: true, offline: true, rooms: rooms.slice(0, 30) }];
   }
 
-  function chatRoomsPost(body, headers) {
+  function chatRoomsList(q, headers) {
     load();
     var u = sessionUser(headers);
-    if (!u) return [401, { ok: false, error: 'no_session' }];
+    var code = (queryParam(q, 'code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    return withFallback(function () {
+      return code ? sbChatRoom(code, u) : sbChatRooms(u);
+    }, function () {
+      return localChatRoomsList(q, u);
+    });
+  }
+
+  function localChatRoomsPost(body, u) {
     var code = String((body && body.code) || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
     var title = String((body && body.title) || '').trim().slice(0, 30);
     var r = null;
@@ -858,6 +1319,17 @@
     db.chatRooms.push(r);
     save();
     return [200, { ok: true, offline: true, created: true, room: chatRoomPublic(r, u.id) }];
+  }
+
+  function chatRoomsPost(body, headers) {
+    load();
+    var u = sessionUser(headers);
+    if (!u) return [401, { ok: false, error: 'no_session' }];
+    return withFallback(function () {
+      return sbChatPost(u, body);
+    }, function () {
+      return localChatRoomsPost(body, u);
+    });
   }
 
   /* ---------------------------------------------------------- sync codes -- */
@@ -929,9 +1401,16 @@
     if (path === 'me') return apiMe(headers);
     if (path === 'save' && method === 'POST') return apiSave(body, headers);
     if (path === 'score' && method === 'POST') return apiScore(body, headers);
-    if (path === 'leaderboard') return apiLeaderboard(q);
+    if (path === 'finish' && method === 'POST') return apiScore(body, headers, true);
+    if (path === 'leaderboard' || path === 'rank') return apiLeaderboard(q);
     if (path.indexOf('song_leaderboard/') === 0) {
-      return apiSongLeaderboard(decodeURIComponent(path.slice('song_leaderboard/'.length)));
+      return apiSongLeaderboard(decodeURIComponent(path.slice('song_leaderboard/'.length)), headers);
+    }
+    if (path === 'song_leaderboard' || path === 'song_rank') {
+      return apiSongLeaderboard(queryParam(q, 'song') || queryParam(q, 'key'), headers);
+    }
+    if (path.indexOf('song_rank/') === 0) {
+      return apiSongLeaderboard(decodeURIComponent(path.slice('song_rank/'.length)), headers);
     }
     if (path === 'custom_songs') {
       if (method === 'POST') return apiCustomSongsAdd(body, headers);
@@ -968,7 +1447,9 @@
       return [405, { ok: false, error: 'method' }];
     }
     if (path.indexOf('admin/') === 0) return [403, { ok: false, error: 'offline' }];
-    if (path === 'health') return [200, { ok: true, offline: true }];
+    if (path === 'health') {
+      return [200, { ok: true, offline: sbState.ok !== true, live: sbState.ok === true, server: 'supabase', sb: sbState }];
+    }
     return [404, { ok: false, error: 'not_found' }];
   }
 
@@ -1020,7 +1501,15 @@
     } catch (e) {
       out = [500, { ok: false, error: 'internal', message: String((e && e.message) || e) }];
     }
-    return Promise.resolve(respond(out[0], out[1]));
+    /* handlers answer either directly or with a promise (a Supabase round trip
+       that falls back to the device copy), so resolve before building the
+       Response. */
+    return Promise.resolve(out).then(function (res) {
+      if (!res || typeof res[0] !== 'number') return respond(500, { ok: false, error: 'internal' });
+      return respond(res[0], res[1]);
+    }).catch(function (e) {
+      return respond(500, { ok: false, error: 'internal', message: String((e && e.message) || e) });
+    });
   };
 
   /* A player should come back to their own profile when they reopen the app,
@@ -1057,7 +1546,10 @@
   /* small hook so other scripts (and the test harness) can look at the local
      account file without digging through localStorage */
   window.RhythmOffline = {
-    version: '6.0',
+    version: '7.3',
+    supabase: function () {
+      return { url: SB_URL, key: SB_KEY, ok: sbState.ok, at: sbState.at, calls: sbState.calls, errors: sbState.errors };
+    },
     db: function () { return db; },
     reset: function () {
       db = null;
