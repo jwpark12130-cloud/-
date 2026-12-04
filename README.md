@@ -66,7 +66,7 @@ ci/build-apk.yml    GitHub Actions 워크플로
 
 서버(Supabase `https://lzhfccqzbgjyqbsxadql.supabase.co`)로 나가는 요청은 네 가지뿐입니다:
 `chat_rooms`·`chat_messages`(채팅/방), `admin_events`(관리자 공지·이벤트), `player_scores`(개인 최고 점수).
-공개 **publishable** 키만 앱에 들어가고 `apikey` 헤더로만 보냅니다. 비밀(`sb_secret_`) 키는 어떤 파일에도 없습니다.
+공개 **publishable** 키만 앱에 들어가고 `apikey` 헤더로만 보냅니다. 비밀(secret) 키는 어떤 파일에도 없습니다.
 서버가 없거나 표가 없으면 그 요청은 조용히 실패하고 위의 `localStorage` 경로가 대신 답합니다.
 계정·세션·설정·최고기록·진행도·공유곡·방 상태·이벤트 수령은 모두
 `localStorage`의 `rhythm.offline.v1` 한 곳에 들어갑니다.
