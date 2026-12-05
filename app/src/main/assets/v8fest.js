@@ -32,7 +32,10 @@
   function fmt (n) { return Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function api () { return window.__rhythm || null; }
   function v7 () { return window.__v7 || null; }
-  function arena () { return window.__arena || null; }
+  /* 기념일 한정 상점 — v8.3까지 아레나 상점에 있던 기간 한정 상품(1,000 / 1,500💎)을
+     리듬 게임 본편의 기념일 이벤트로 그대로 옮겼다. 구매 여부는 계정의
+     progress.v8.festShop 에 저장된다. */
+  var SHOP_PRICE = { character: 1000, skin: 1500, note: 1500 };
   function toast (m, ms) { try { if (window.__v8 && window.__v8.toast) window.__v8.toast(m, ms); } catch (e) {} }
   function gradeIdx (g) { var i = GRADE_ORDER.indexOf(g); return i < 0 ? 0 : i; }
 
@@ -184,12 +187,66 @@
   }
 
   /* ---------------------------------------------------------------- claim */
+  /* 한정 상품 목록 (기념일마다 캐릭터·스킨·노트 스킨 3종) */
+  function shopCharId (hid) {
+    var i = indexOfId(hid);
+    return CORE[i % CORE.length];
+  }
+  function shopItems (hid) {
+    var h = holidayById(hid) || { name: hid, emoji: '🎁' };
+    var ch = shopCharId(hid);
+    var cn = charName(ch);
+    return [
+      { kind: 'character', id: 'hchar_' + hid, emoji: h.emoji, cost: SHOP_PRICE.character,
+        name: h.name + ' 한정 캐릭터 · ' + cn, value: { charId: ch } },
+      { kind: 'skin', id: 'hskin_' + hid, emoji: h.emoji, cost: SHOP_PRICE.skin,
+        name: h.name + ' 한정 스킨 · ' + cn, value: { skinId: 'hday_' + hid + '_' + ch } },
+      { kind: 'note', id: 'hnote_' + hid, emoji: h.emoji, cost: SHOP_PRICE.note,
+        name: h.name + ' 한정 노트 스킨', value: { noteId: 'hday_note_' + hid } }
+    ];
+  }
+  function shopState () {
+    var p = api() && api().progress;
+    if (!p) return {};
+    if (!p.v8 || typeof p.v8 !== 'object') p.v8 = {};
+    if (!p.v8.festShop || typeof p.v8.festShop !== 'object') p.v8.festShop = {};
+    return p.v8.festShop;
+  }
+  function shopOwned (itemId) { return !!shopState()[itemId]; }
+  function buy (hid, kindOrId) {
+    var p = api() && api().progress;
+    var V = v7();
+    var v = V && V.p7 ? V.p7() : null;
+    if (!p || !v) return { ok: false, reason: 'no-state' };
+    var item = shopItems(hid).filter(function (x) { return x.kind === kindOrId || x.id === kindOrId; })[0];
+    if (!item) return { ok: false, reason: 'unknown' };
+    var st = shopState();
+    if (st[item.id]) return { ok: false, reason: 'owned' };
+    if ((p.gems || 0) < item.cost) return { ok: false, reason: 'gems', need: item.cost, gems: p.gems || 0 };
+    p.gems = Math.max(0, (p.gems || 0) - item.cost);
+    st[item.id] = true;
+    if (item.kind === 'character') { v.chars = v.chars || {}; v.chars[item.value.charId] = true; }
+    else if (item.kind === 'skin') {
+      v.charSkin = v.charSkin || {};
+      v.charSkin[item.value.skinId] = true;
+      v.charSkin['hday_' + hid] = true;
+    } else if (item.kind === 'note') {
+      p.noteSkins = p.noteSkins || {};
+      p.noteSkins[item.value.noteId] = true;
+      p.noteSkinEq = item.value.noteId;
+      try { if (api().syncSettingsUI) api().syncSettingsUI(); } catch (e) {}
+    }
+    if (api().saveProgress) api().saveProgress();
+    if (window.__v8 && window.__v8.save) { try { window.__v8.save(); } catch (e) {} }
+    toast('🎁 ' + REWARD_ICON[item.kind] + ' ' + item.name + ' 구입 완료!');
+    return { ok: true, item: item.id, gems: p.gems };
+  }
+
   function grant (hid, reward) {
     var p = api() && api().progress;
     var V = v7(), v = V && V.p7 ? V.p7() : null;
-    var A = arena(), st = A && A.state ? A.state() : null;
-    var items = (A && A.holiday && A.holiday.items) ? A.holiday.items() : [];
-    var item = items.filter(function (x) { return x.holiday === hid && x.kind === reward; })[0];
+    var items = shopItems(hid);
+    var item = items.filter(function (x) { return x.kind === reward; })[0];
     if (!p || !v) return { ok: false, reason: 'no-state' };
     if (reward === 'note') {
       var noteId = 'hday_note_' + hid;
@@ -197,7 +254,6 @@
       p.noteSkins[noteId] = true;
       /* 받은 김에 바로 장착 — 게임에서 노트 모양이 즉시 바뀐다 */
       p.noteSkinEq = noteId;
-      if (st) st.holidayOwned['hnote_' + hid] = true;
       try { if (api().syncSettingsUI) api().syncSettingsUI(); } catch (e) {}
       return { ok: true, kind: 'note', id: noteId, equipped: true };
     }
@@ -206,14 +262,12 @@
       v.charSkin = v.charSkin || {};
       v.charSkin[skinId] = true;
       v.charSkin['hday_' + hid] = true;
-      if (st) st.holidayOwned['hskin_' + hid] = true;
       return { ok: true, kind: 'skin', id: skinId };
     }
     if (reward === 'character') {
       var charId = item ? item.value.charId : CORE[0];
       v.chars = v.chars || {};
       v.chars[charId] = true;
-      if (st) st.holidayOwned['hchar_' + hid] = true;
       return { ok: true, kind: 'character', id: charId };
     }
     return { ok: false, reason: 'unknown-reward' };
@@ -340,10 +394,21 @@
       '<div class="fest-owned">보유 한정 아이템 · ' +
       (['note', 'skin', 'character'].map(function (k) {
         var id = k === 'note' ? 'hnote_' : k === 'skin' ? 'hskin_' : 'hchar_';
-        var A = arena(), st = A && A.state ? A.state() : null;
-        var owned = st && st.holidayOwned ? !!st.holidayOwned[id + h.id] : false;
+        var owned = shopOwned(id + h.id);
         return (owned ? '✅ ' : '⬜ ') + REWARD_LABEL[k];
       }).join(' · ')) + '</div>' +
+      '<div class="fest-shop">' +
+        '<div class="fs-head"><b>🎁 기념일 한정 상점</b><span>💎 ' + fmt((api().progress || {}).gems || 0) + '</span></div>' +
+        shopItems(h.id).map(function (it) {
+          var owned = shopOwned(it.id);
+          return '<div class="fs-item' + (owned ? ' owned' : '') + '" style="--h1:' + (h.c1 || '#ffd166') + ';--h2:' + (h.c2 || '#7c8cff') + '">' +
+            '<div class="fs-t"><b>' + REWARD_ICON[it.kind] + ' ' + esc(it.name) + '</b>' +
+            '<small>' + REWARD_LABEL[it.kind] + '</small></div>' +
+            (owned ? '<button class="fs-buy done" disabled>보유 ✓</button>'
+                   : '<button class="fs-buy" data-buy="' + it.id + '">💎 ' + fmt(it.cost) + '</button>') +
+            '</div>';
+        }).join('') +
+      '</div>' +
       '</div>';
     html += '<p class="tiny" style="text-align:center;color:#8e97b8;margin-top:8px">미션 진행도는 곡을 끝까지 플레이하면 자동으로 기록됩니다 · 곡은 곡 목록에서도 고를 수 있어요.</p>';
     box.innerHTML = html;
@@ -360,6 +425,17 @@
     });
     var play = $('#festBody [data-play]');
     if (play) play.addEventListener('click', function () { playSong(h.id); });
+    $$('#festBody [data-buy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var res = buy(h.id, b.dataset.buy);
+        if (!res.ok) {
+          if (res.reason === 'gems') toast('보석이 부족해요 · ' + fmt(res.need) + '💎 필요 (보유 ' + fmt(res.gems) + ')');
+          else if (res.reason === 'owned') toast('이미 보유한 한정 아이템이에요');
+          return;
+        }
+        render();
+      });
+    });
   }
   function playSong (hid) {
     var song = songFor(hid);
@@ -408,7 +484,7 @@
   }
 
   window.__fest = {
-    version: '8.3',
+    version: '8.4',
     init: init,
     open: open,
     close: close,
@@ -423,6 +499,9 @@
     summary: summary,
     songKey: songKey,
     songFor: songFor,
+    shopItems: shopItems,
+    shopOwned: shopOwned,
+    buy: buy,
     state: function () { return { open: ui.open, hid: ui.hid }; }
   };
 

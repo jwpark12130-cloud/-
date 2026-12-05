@@ -3688,13 +3688,13 @@
     try { if (window.__rhythm && window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
     paintInfinity();
     if (msgEl) {
-      msgEl.textContent = '👑 Uvimun 코드 확인 · 이번 실행에서만 모든 캐릭터·스킨·칭호·보스 해금 + 무한 보석 (앱을 끄면 원래 기록으로 돌아와요)';
+      msgEl.textContent = '👑 Uvimun 코드 확인 · 이번 실행에서만 모든 캐릭터·스킨·칭호·보스 해금 + 무한 보석 (앱을 나가거나 홈으로 가면 원래 기록으로 돌아와요)';
       msgEl.style.color = '#7cf0d4'; msgEl.style.display = 'block';
     }
     renderChars(); refreshHomeBadges();
     if ($('#modalStarter') && $('#modalStarter').classList.contains('show')) closeModal('modalStarter');
     if ($('#modalRedeem')) closeModal('modalRedeem');
-    toast('👑 Uvimun 적용 · 이번 세션 한정! 앱을 끄면 원래 기록으로 돌아옵니다', 5200);
+    toast('👑 Uvimun 적용 · 이번 세션 한정! 앱을 나가면 원래 기록으로 돌아옵니다', 5200);
     return true;
   }
 
@@ -3706,12 +3706,15 @@
        · unlocks live in window._uvmAdminView, a copy that p7() returns
        · gems/skins/note skins/effects/boss clears are virtual views whose
          getters give the real saved object back while the save is serialised
-       · RhythmSync.flush flips that switch for the duration of one save
-     So closing or reloading the app drops the unlock, and the player's real
-     progress (gems, characters, levels, titles…) is exactly as before.
+       · every save sends a plain copy of the REAL record instead of the
+         overlay (see hookAdminSave), so no code path can leak ∞ into a save
+     The overlay also ends the moment the app is hidden / backgrounded / the
+     page is left, so reopening the app (Android WebView keeps the JS heap
+     alive) can never show the admin state again.
      ====================================================================== */
   var uvmGemStore = null;
   var uvmViews = {};
+  var UVM_BASELINE = 'ubimuhwan.uvm.real.v1';
   function adminSession() { return !!window._uvmAdminSession; }
 
   function adminOverlayMap(p, key, fill) {
@@ -3750,21 +3753,157 @@
     adminOverlayMap(p, 'bossCleared', function (o) { for (var st = 1; st <= 11; st++) o[st] = true; });
   }
 
+  /* a plain copy of the player's REAL record (never the overlay) */
+  function realProgressCopy() {
+    var p = prog();
+    if (!p) return null;
+    window._uvmGemSerializing = true;
+    try { return JSON.parse(JSON.stringify(p)); }
+    catch (e) { return null; }
+    finally { window._uvmGemSerializing = false; }
+  }
+
   function hookAdminSave() {
     var S = window.RhythmSync;
     if (!S || S.__uvmHooked) return;
     S.__uvmHooked = true;
     var flush = S.flush;
     S.flush = function (force) {
+      if (!adminSession()) return flush.call(this, force);
+      /* the save body is built from the real record, not the admin view */
+      var real = realProgressCopy();
+      var old = this.data;
+      if (real) this.data = { settings: old && old.settings, best: old && old.best, progress: real };
       window._uvmGemSerializing = true;
       try { return flush.call(this, force); }
-      finally { window._uvmGemSerializing = false; }
+      finally {
+        window._uvmGemSerializing = false;
+        if (real) this.data = old;
+      }
     };
+  }
+
+  /* leave the admin view: restore the real numbers on screen and in the data */
+  function endAdminSession() {
+    if (!window._uvmAdminSession) return false;
+    window._uvmAdminSession = false;
+    window._uvmAdminView = null;
+    window._uvmGemSerializing = false;
+    if (infTimer) { clearInterval(infTimer); infTimer = 0; }
+    var p = prog();
+    if (p) {
+      var stored = { gems: uvmGemStore ? uvmGemStore.real : (typeof p.gems === 'number' ? p.gems : 0) };
+      Object.keys(uvmViews).forEach(function (k) { stored[k] = uvmViews[k].real; });
+      Object.keys(stored).forEach(function (k) {
+        try { delete p[k]; } catch (e) {}
+        p[k] = stored[k];
+      });
+    }
+    uvmGemStore = null;
+    uvmViews = {};
+    try { if (window.__rhythm && window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
+    try { renderChars(); } catch (e) {}
+    try { refreshHomeBadges(); } catch (e) {}
+    return true;
+  }
+  window.__uvmEndAdmin = endAdminSession;
+
+  /* the app going away ends the admin session (Android keeps the WebView's JS
+     heap alive when the app is only paused, so this is the real "restart") */
+  function watchAdminLifecycle() {
+    if (window.__uvmLifeWatched) return;
+    window.__uvmLifeWatched = true;
+    var end = function () { if (window._uvmAdminSession) endAdminSession(); };
+    document.addEventListener('visibilitychange', function () { if (document.hidden) end(); }, true);
+    window.addEventListener('pagehide', end, true);
+    window.addEventListener('beforeunload', end, true);
+  }
+
+  /* ---- a leaked save from an older build is repaired at boot ------------ */
+  function baselineRead() {
+    try { return JSON.parse(window.localStorage.getItem(UVM_BASELINE) || 'null'); } catch (e) { return null; }
+  }
+  function baselineWrite(p) {
+    if (!p || !window.localStorage) return;
+    var v = p.v7 || {};
+    var pick = function (o) { return Object.keys(o || {}); };
+    try {
+      window.localStorage.setItem(UVM_BASELINE, JSON.stringify({
+        at: Date.now(), gems: typeof p.gems === 'number' ? p.gems : 0,
+        tokens: v.tokens || 0,
+        chars: pick(v.chars), levels: v.levels || {}, awaken: pick(v.awaken),
+        titles: pick(v.titles), charSkin: pick(v.charSkin), bossShape: pick(v.bossShape),
+        skins: pick(p.skins), noteSkins: pick(p.noteSkins), bossCleared: pick(p.bossCleared)
+      }));
+    } catch (e) {}
+  }
+  function mapFrom(list, val) {
+    var o = {};
+    (list || []).forEach(function (id) { o[id] = val === undefined ? true : val; });
+    return o;
+  }
+  /* returns true when something was repaired (caller saves) */
+  function repairAdminTraces() {
+    var p = prog();
+    if (!p) return false;
+    var v = p.v7 && typeof p.v7 === 'object' ? fillV7(p.v7) : null;
+    var sentinel = typeof p.gems === 'number' && p.gems >= 999999999;
+    var flagged = !!(v && v.admin === true);
+    if (!sentinel && !flagged) { baselineWrite(p); return false; }
+    var snap = baselineRead();
+    if (snap && typeof snap === 'object' && snap.gems != null) {
+      p.gems = Math.max(0, Math.round(+snap.gems || 0));
+      if (v) {
+        v.tokens = snap.tokens || 0;
+        v.chars = mapFrom(snap.chars);
+        v.levels = snap.levels || {};
+        v.awaken = mapFrom(snap.awaken);
+        v.titles = mapFrom(snap.titles);
+        v.charSkin = mapFrom(snap.charSkin);
+        v.bossShape = mapFrom(snap.bossShape);
+        v.admin = false;
+      }
+      p.skins = mapFrom(snap.skins);
+      p.noteSkins = mapFrom(snap.noteSkins);
+      p.bossCleared = mapFrom(snap.bossCleared);
+      if (v) v.bossClearedAll = false;
+    } else {
+      /* no snapshot: remove the admin flag and, if the record carries the
+         full Uvimun unlock signature, put the account back to a clean save.
+         The gem total can no longer be recovered, so it becomes the start value. */
+      var full = sentinel && v && (Object.keys(v.chars || {}).length >= CHARACTERS.length || (v.tokens || 0) >= 9999);
+      if (v) {
+        v.admin = false;
+        if (sentinel) v.tokens = 0;
+        if (full) {
+          v.tokens = 0;
+          v.chars = {};
+          v.levels = {};
+          v.awaken = {};
+          v.titles = {};
+          v.charSkin = {};
+          v.bossShape = {};
+          v.hidden = false;
+          v.bossClearedAll = false;
+          v.startersDone = false;
+          v.starter = [];
+          p.skins = {};
+          p.noteSkins = {};
+          p.bossCleared = {};
+        }
+      }
+      if (sentinel) p.gems = 200;
+    }
+    baselineWrite(p);
+    return true;
   }
 
   function activateUvimun() {
     var p = prog();
     if (!p) return null;
+    /* remember the real record before anything is overlaid, so even a leaked
+       save (or a crash mid-session) can be brought back exactly */
+    baselineWrite(p);
     var view = JSON.parse(JSON.stringify(savedV7()));
     fillV7(view);
     view.admin = true;
@@ -3790,6 +3929,7 @@
     window._uvmAdminSession = true;
     installAdminOverlays(p);
     hookAdminSave();
+    watchAdminLifecycle();
     return view;
   }
   var infTimer = 0;
@@ -4397,7 +4537,7 @@
       h1.innerHTML = 'Uvimmuwan beat<span>RHYTHM PRISM · ' + nSongs + ' SONGS · 150F TOWER</span>';
     }
     var p = $('#introLine');
-    if (p) p.innerHTML = '4레인 리듬 게임 · ' + nSongs + '곡 · 보스 타워 150층 × 11<br>⚔️ U Beat 아레나 · 100맵 · 1v1~5v5 · Lv.11 장비<br>시즌 패스 Lv.1–100 · 7등급 뽑기 · 음악 감상실 악보 · 비밀 캐릭터 유뷤무환';
+    if (p) p.innerHTML = '4레인 리듬 게임 · ' + nSongs + '곡 · 보스 타워 150층 × 11<br>시즌 패스 Lv.1–100 · 7등급 뽑기 · 음악 감상실 악보 · 기념일 21일 특별 미션<br>비밀 캐릭터 유뷤무환';
     var brand = document.querySelector('#scrHome .brand-txt h1');
     if (brand) {
       brand.innerHTML = 'Uvimmuwan beat<span>RHYTHM PRISM</span>';
@@ -4406,7 +4546,7 @@
     if (help) help.textContent = 'Uvimmuwan beat · 플레이 방법';
     var foot = $('#scrHome .homefoot') && $('#scrHome .homefoot').parentNode;
     var tiny = $('#scrHome > .home > p.tiny');
-    if (tiny) tiny.innerHTML = '기록·보석·스킨·칭호는 계정에 저장돼요 · 유뷤무환(@유뷤무환11) · Uvimmuwan beat v8.3';
+    if (tiny) tiny.innerHTML = '기록·보석·스킨·칭호는 계정에 저장돼요 · 유뷤무환(@유뷤무환11) · Uvimmuwan beat v8.4';
   }
 
   function bindRedeem() {
@@ -4458,6 +4598,16 @@
     var v = p7();
     themeState = undefined;
     startThemeBg();
+    /* v8.4: an older build could leave `Uvimun` traces in the saved record.
+       Repair them once at boot, then save the cleaned record. */
+    try {
+      if (repairAdminTraces()) {
+        save();
+        try { if (window.__rhythm && window.__rhythm.syncTopBar) window.__rhythm.syncTopBar(); } catch (e) {}
+        toast('🧹 관리자 코드 흔적을 정리했어요 · 원래 기록으로 돌아갑니다', 4200);
+      }
+    } catch (e) {}
+    watchAdminLifecycle();
     if (v && v.admin) { paintInfinity(); }
     if (v) checkHome();
     return true;
@@ -4535,9 +4685,9 @@
   }
 
   /* public hooks used by app.js */
-  window.UBM_VERSION = '8.3';
+  window.UBM_VERSION = '8.4';
   window.__v7 = {
-    version: '8.3',
+    version: '8.4',
     characters: CHARACTERS,
     charByStage: charByStage,
     titles: TITLES,
@@ -4552,6 +4702,7 @@
     spawnHit: spawnHit,
     showCenterChar: showCenterChar,
     hideCenterChar: hideCenterChar,
+    removeBossArt: removeBossArt,
     centerHit: centerHit,
     holidayNow: holidayNow,
     holidayUpcoming: holidayUpcoming,
@@ -4565,6 +4716,9 @@
     suppressCanvasBoss: suppressCanvasBoss,
     decorateBossGrid: decorateBossGrid,
     handleCode: handleCode,
+    adminSession: adminSession,
+    endAdmin: endAdminSession,
+    repairAdminTraces: repairAdminTraces,
     paintStage: function (ctx, w, h, t) { try { return paintTheme(ctx, w, h, t, { stage: true }); } catch (e) { return false; } },
     paintHome: function (ctx, w, h, t) { try { return paintTheme(ctx, w, h, t, {}); } catch (e) { return false; } },
     theme: currentTheme,

@@ -246,7 +246,7 @@
     diff: 'normal', note: 'melody', play: 'solo', rival: 1,
     bpmTune: 0, offset: 0, speed: 1.0, speedAuto: false, volume: 0.8,
     sfx: 0.85, dim: 0.18, noteSize: 1, laneGuide: true,
-    particles: true, voice: true, items: false
+    particles: true, voice: true, items: false, bgmMuted: false, sfxMuted: false
   };
 
   /* The three save blobs live on the player's account (server), handed in by
@@ -310,6 +310,8 @@
     if (typeof s.speed === 'number') settings.speed = clamp(s.speed, 0.6, 10);
     if (typeof s.volume === 'number') settings.volume = clamp(s.volume, 0, 1);
     if (typeof s.sfx === 'number') settings.sfx = clamp(s.sfx, 0, 1);
+    if (typeof s.bgmMuted === 'boolean') settings.bgmMuted = s.bgmMuted;
+    if (typeof s.sfxMuted === 'boolean') settings.sfxMuted = s.sfxMuted;
     if (typeof s.dim === 'number') settings.dim = clamp(s.dim, 0, 0.8);
     if (typeof s.noteSize === 'number') settings.noteSize = clamp(s.noteSize, 0.7, 1.4);
     if (typeof s.laneGuide === 'boolean') settings.laneGuide = s.laneGuide;
@@ -324,7 +326,8 @@
       bpmTune: settings.bpmTune, offset: settings.offset, speed: settings.speed, volume: settings.volume,
       speedAuto: false,
       sfx: settings.sfx, dim: settings.dim, noteSize: settings.noteSize, laneGuide: settings.laneGuide,
-      items: !!settings.items, particles: settings.particles !== false, voice: settings.voice !== false
+      items: !!settings.items, particles: settings.particles !== false, voice: settings.voice !== false,
+      bgmMuted: !!settings.bgmMuted, sfxMuted: !!settings.sfxMuted
     };
     lsSet(LS_SET, payload);
     /* v7.8: the two new toggles also live in localStorage so they survive an
@@ -615,6 +618,30 @@
     }
   }
 
+  /* 게임 중 음악/효과음 토글 + 일시정지 창의 토글을 같은 상태로 맞춘다 */
+  function syncSoundButtons() {
+    const bgmOn = !settings.bgmMuted;
+    const sfxOn = !settings.sfxMuted;
+    [['btnHudBgm', 'v8SoundBtn'], ['btnPauseBgm', 'v8SoundBtn']].forEach(([id, cls]) => {
+      const b = document.getElementById(id);
+      if (!b) return;
+      b.classList.toggle('on', bgmOn);
+      b.classList.toggle('off', !bgmOn);
+      b.textContent = bgmOn ? '🎵' : '🔇';
+      b.setAttribute('aria-label', bgmOn ? '음악 끄기' : '음악 켜기');
+      b.setAttribute('aria-pressed', bgmOn ? 'true' : 'false');
+    });
+    [['btnHudSfx', 'v8SoundBtn'], ['btnPauseSfx', 'v8SoundBtn']].forEach(([id, cls]) => {
+      const b = document.getElementById(id);
+      if (!b) return;
+      b.classList.toggle('on', sfxOn);
+      b.classList.toggle('off', !sfxOn);
+      b.textContent = sfxOn ? '🔔' : '🔕';
+      b.setAttribute('aria-label', sfxOn ? '효과음 끄기' : '효과음 켜기');
+      b.setAttribute('aria-pressed', sfxOn ? 'true' : 'false');
+    });
+  }
+
   function syncSettingsUI() {
     $$('#segDiff button').forEach((b) => b.classList.toggle('on', b.dataset.diff === settings.diff));
     $$('#segNote button').forEach((b) => b.classList.toggle('on', b.dataset.note === settings.note));
@@ -641,6 +668,7 @@
     if (vol) { vol.value = String(Math.round(settings.volume * 100)); $('#lblVol').textContent = Math.round(settings.volume * 100) + '%'; }
     const sfx = $('#rngSfx'), dim = $('#rngDim'), size = $('#rngSize');
     if (sfx) { sfx.value = String(Math.round((settings.sfx === undefined ? 0.85 : settings.sfx) * 100)); $('#lblSfx').textContent = Math.round((settings.sfx === undefined ? 0.85 : settings.sfx) * 100) + '%'; }
+    syncSoundButtons();
     if (dim) { dim.value = String(Math.round((settings.dim || 0) * 100)); $('#lblDim').textContent = Math.round((settings.dim || 0) * 100) + '%'; }
     if (size) { size.value = String(Math.round((settings.noteSize || 1) * 100)); $('#lblSize').textContent = Math.round((settings.noteSize || 1) * 100) + '%'; }
     const guide = $('#btnLaneGuide');
@@ -752,7 +780,7 @@
     if (sfx) sfx.addEventListener('input', (e) => {
       settings.sfx = (parseInt(e.target.value, 10) || 0) / 100;
       $('#lblSfx').textContent = Math.round(settings.sfx * 100) + '%';
-      saveSettings();
+      saveSettings(); setSfxVolume(settings.sfx);
     });
     const dim = $('#rngDim');
     if (dim) dim.addEventListener('input', (e) => {
@@ -1046,7 +1074,8 @@
   const CHORDS = { m: [0, 3, 7], M: [0, 4, 7] };
 
   const Sound = {
-    ctx: null, master: null, noise: null,
+    ctx: null, master: null, noise: null, /* master = BGM bus */
+    sfxGain: null, nodes: [],
     playing: false, startAt: 0, stepDur: 0, stepIndex: 0, nextT: 0, timer: 0,
     bpm: 120, style: null, song: null, gain: 0.8,
 
@@ -1056,11 +1085,15 @@
         if (!AC) return null;
         try { this.ctx = new AC(); } catch (e) { return null; }
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.gain;
+        this.master.gain.value = this.musicLevel();
         const comp = this.ctx.createDynamicsCompressor();
         comp.threshold.value = -16; comp.knee.value = 18; comp.ratio.value = 5;
         comp.attack.value = 0.004; comp.release.value = 0.22;
         this.master.connect(comp); comp.connect(this.ctx.destination);
+        /* 효과음은 BGM과 다른 버스로 보내야 음악만 끄거나 효과음만 끌 수 있다 */
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.value = this.sfxLevel();
+        this.sfxGain.connect(comp);
         const len = Math.floor(this.ctx.sampleRate * 0.6);
         const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const data = buf.getChannelData(0);
@@ -1070,7 +1103,51 @@
       if (this.ctx.state === 'suspended') { this.ctx.resume().catch(() => {}); }
       return this.ctx;
     },
-    setVolume(v) { this.gain = v; if (this.master) this.master.gain.value = v; },
+    musicLevel() {
+      var v = clamp(settings.volume == null ? 0.8 : settings.volume, 0, 1);
+      return settings.bgmMuted ? 0 : v;
+    },
+    sfxLevel() {
+      var v = clamp(settings.sfx == null ? 0.85 : settings.sfx, 0, 1);
+      return settings.sfxMuted ? 0 : v;
+    },
+    setVolume(v) {
+      this.gain = clamp(v, 0, 1);
+      if (this.master) this.master.gain.value = this.musicLevel();
+    },
+    setSfxVolume(v) {
+      if (this.sfxGain) this.sfxGain.gain.value = this.sfxLevel();
+    },
+    /* HUD 토글: 곡은 계속 흐르되 이 버스만 0으로 — 누르는 즉시 무음 */
+    setBgmMuted(m) {
+      settings.bgmMuted = !!m;
+      if (this.master) this.master.gain.value = this.musicLevel();
+      Mp3.setMuted(!!m);
+    },
+    setSfxMuted(m) {
+      settings.sfxMuted = !!m;
+      if (this.sfxGain) this.sfxGain.gain.value = this.sfxLevel();
+    },
+    _track(node) {
+      if (!node) return node;
+      this.nodes.push(node);
+      node.onended = () => {
+        var i = this.nodes.indexOf(node);
+        if (i >= 0) this.nodes.splice(i, 1);
+      };
+      return node;
+    },
+    /* 이미 스케줄된(앞으로 0.3~3.4초 뒤에 울릴) 오실레이터까지 전부 즉시 끈다 */
+    hush() {
+      var now = this.ctx ? this.ctx.currentTime : 0;
+      var list = this.nodes.slice();
+      this.nodes.length = 0;
+      for (var i = 0; i < list.length; i++) {
+        try { list[i].onended = null; list[i].stop(now); } catch (e) {}
+        try { list[i].disconnect(); } catch (e) {}
+      }
+      if (this.master) { try { this.master.gain.cancelScheduledValues(now); } catch (e) {} }
+    },
     play(song, bpm, fromSec) {
       /* v8.3 — 기념일 피아노 곡: song.melody 를 그대로 WebAudio 피아노로 연주한다
          (오디오 파일 없이 실제 소리가 나고, 같은 이벤트로 만든 채보와 정확히 맞음) */
@@ -1091,7 +1168,11 @@
       this.tick();
       return true;
     },
-    stop() { this.playing = false; this.pianoMode = false; if (this.timer) { clearInterval(this.timer); this.timer = 0; } },
+    stop() {
+      this.playing = false; this.pianoMode = false;
+      if (this.timer) { clearInterval(this.timer); this.timer = 0; }
+      this.hush();
+    },
     /* ---------------- v8.3 · 기념일 피아노 연주 엔진 -------------------- */
     piano(midi, t, dur, vel) {
       const ctx = this.ctx;
@@ -1112,6 +1193,7 @@
         o.frequency.value = f * parts[i][0];
         pg.gain.value = parts[i][1];
         o.connect(pg); pg.connect(g);
+        this._track(o);
         o.start(t0); o.stop(t0 + d + 0.06);
       }
       g.connect(this.master);
@@ -1201,6 +1283,7 @@
       g.gain.setValueAtTime(0.85, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.27);
       o.connect(g); g.connect(this.master);
+      this._track(o);
       o.start(t); o.stop(t + 0.3);
     },
     snare(t) {
@@ -1211,6 +1294,7 @@
       g.gain.setValueAtTime(0.42, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
       s.connect(f); f.connect(g); g.connect(this.master);
+      this._track(s);
       s.start(t); s.stop(t + 0.2);
       const o = c.createOscillator(), og = c.createGain();
       o.type = 'triangle';
@@ -1219,6 +1303,7 @@
       og.gain.setValueAtTime(0.16, t);
       og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
       o.connect(og); og.connect(this.master);
+      this._track(o);
       o.start(t); o.stop(t + 0.13);
     },
     hat(t, open) {
@@ -1230,6 +1315,7 @@
       g.gain.setValueAtTime(0.16, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + d);
       s.connect(f); f.connect(g); g.connect(this.master);
+      this._track(s);
       s.start(t); s.stop(t + d + 0.02);
     },
     bass(t, midi, dur) {
@@ -1241,6 +1327,7 @@
       g.gain.exponentialRampToValueAtTime(0.30, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, t + Math.max(0.08, dur));
       o.connect(f); f.connect(g); g.connect(this.master);
+      this._track(o);
       o.start(t); o.stop(t + Math.max(0.1, dur) + 0.02);
     },
     pad(t, notes, dur, level) {
@@ -1254,6 +1341,7 @@
         g.gain.linearRampToValueAtTime(level, t + dur * 0.22);
         g.gain.linearRampToValueAtTime(0.0001, t + dur);
         o.connect(f); f.connect(g); g.connect(this.master);
+        this._track(o);
         o.start(t); o.stop(t + dur + 0.05);
       });
     },
@@ -1266,6 +1354,7 @@
       g.gain.linearRampToValueAtTime(level, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0008, t + Math.max(0.06, dur));
       o.connect(f); f.connect(g); g.connect(this.master);
+      this._track(o);
       o.start(t); o.stop(t + dur + 0.03);
     },
     hit(lane) {
@@ -1282,7 +1371,7 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.11 * (0.4 + vol * 0.6), t + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0006, t + 0.085);
-      o.connect(g); g.connect(this.master);
+      o.connect(g); g.connect(this.sfxGain || this.master);
       o.start(t); o.stop(t + 0.1);
     },
     /* 성공적인 콜 비트용 낮은 퍼커션 */
@@ -1300,16 +1389,34 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.16 * (0.4 + vol * 0.6), t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0005, t + 0.16);
-      o.connect(g); g.connect(this.master);
+      o.connect(g); g.connect(this.sfxGain || this.master);
       o.start(t); o.stop(t + 0.18);
     }
   };
 
-  function setVolume(v) { settings.volume = clamp(v, 0, 1); Sound.setVolume(settings.volume); Mp3.setVolume(settings.volume); }
+  function setVolume(v) {
+    settings.volume = clamp(v, 0, 1);
+    Sound.setVolume(settings.volume); Mp3.setVolume(settings.volume);
+  }
+  function setSfxVolume(v) { settings.sfx = clamp(v, 0, 1); Sound.setSfxVolume(settings.sfx); }
+  function setBgmMuted(m) {
+    settings.bgmMuted = !!m;
+    Sound.setBgmMuted(!!m);
+    /* 끌 때는 정지하지 않고 무음만 — 다시 켜면 곡이 그 자리에서 이어진다 */
+    Mp3.setMuted(!!m);
+    saveSettings();
+    syncSoundButtons();
+  }
+  function setSfxMuted(m) {
+    settings.sfxMuted = !!m;
+    Sound.setSfxMuted(!!m);
+    saveSettings();
+    syncSoundButtons();
+  }
 
   /* --------------------------- MP3 원곡 audio ---------------------------- */
   const Mp3 = {
-    el: null, id: null, key: null, playing: false, failed: false, onError: null, url: null,
+    el: null, id: null, key: null, playing: false, failed: false, onError: null, url: null, muted: false,
 
     block(key) { return true; },
 
@@ -1370,6 +1477,7 @@
       }
       this.id = song.id;
       el.volume = clamp(settings.volume, 0, 1);
+      el.muted = !!this.muted;
       return el;
     },
     prime(song) {
@@ -1381,18 +1489,18 @@
         if (p && p.then) {
           p.then(() => {
             if (!this.playing) { try { el.pause(); el.currentTime = 0; } catch (e) {} }
-            el.muted = false;
-          }).catch(() => { el.muted = false; });
+            el.muted = !!this.muted;
+          }).catch(() => { el.muted = !!this.muted; });
         } else {
-          el.muted = false;
+          el.muted = !!this.muted;
         }
-      } catch (e) { el.muted = false; }
+      } catch (e) { el.muted = !!this.muted; }
     },
     play(song, from) {
       const start = () => {
         const el = this.ensure(song);
         if (!el) return Promise.resolve(false);
-        el.muted = false;
+        el.muted = !!this.muted;
         const at = clamp(from || 0, 0, Math.max(0, (song.dur || 0) - 0.4));
         try { el.currentTime = at; } catch (e) {}
         el.volume = clamp(settings.volume, 0, 1);
@@ -1405,7 +1513,14 @@
       return start();
     },
     pause() { if (this.el) { try { this.el.pause(); } catch (e) {} } this.playing = false; },
-    stop() { this.playing = false; if (this.el) { try { this.el.pause(); this.el.currentTime = 0; } catch (e) {} } },
+    stop() {
+      this.playing = false;
+      if (this.el) { try { this.el.pause(); this.el.currentTime = 0; } catch (e) {} }
+    },
+    setMuted(m) {
+      this.muted = !!m;
+      if (this.el) this.el.muted = !!m;
+    },
     time() { return this.el ? (this.el.currentTime || 0) : 0; },
     duration() { return this.el && isFinite(this.el.duration) ? this.el.duration : 0; },
     setVolume(v) { if (this.el) this.el.volume = clamp(v, 0, 1); }
@@ -1812,6 +1927,10 @@
     YT.stop();
     Mp3.stop();
     if (G.raf) { cancelAnimationFrame(G.raf); G.raf = 0; }
+    countTimers.forEach(clearTimeout);
+    countTimers = [];
+    clearTimeout(resCountTimer);
+    if (Mp3.onError) Mp3.onError = null;
   }
 
   function makeRival(name, skill, team, seed) {
@@ -3351,7 +3470,7 @@
     if (G.raf) { cancelAnimationFrame(G.raf); G.raf = 0; }
     Sound.stop();
     YT.stop();
-    Mp3.pause();
+    Mp3.stop();
     clearPressed();
     const acc = accuracy();
     const grade = gradeOf(acc, G.counts, G.counts.holdBreak);
@@ -3565,6 +3684,7 @@
     G.paused = true;
     /* during the lead-in nothing is playing yet, so the stage clock is the truth */
     G.pauseAt = (G.audioStarted && G.mode === 'mp3') ? Mp3.time() : G.time;
+    /* v8.4: 스케줄된 피아노·드럼 오실레이터까지 전부 즉시 끊는다 */
     Sound.stop();
     if (G.mode === 'yt') YT.pause();
     if (G.mode === 'mp3') Mp3.pause();
@@ -3598,20 +3718,33 @@
   }
 
   function quitGame() {
+    /* v8.4: 나가면 곡·효과음·예약된 오실레이터·카운트다운 타이머를 모두 즉시 멈추고
+       곡 목록이 아니라 메인(홈) 화면으로 돌아간다 */
     stopAll();
     G.active = false;
     G.paused = false;
+    G.playStarted = false;
+    G.finished = true;
     try { if (window.__v7 && window.__v7.hideCenterChar) window.__v7.hideCenterChar(); } catch (e) {}
-    document.getElementById('pauseVeil').classList.remove('show');
+    try { if (window.__v7 && window.__v7.removeBossArt) window.__v7.removeBossArt(); } catch (e) {}
+    var pv = document.getElementById('pauseVeil');
+    if (pv) pv.classList.remove('show');
     const gsEl = document.getElementById('scrGame');
     if (gsEl) gsEl.classList.remove('paused');
     const fv = document.getElementById('fogVeil');
     if (fv) fv.classList.remove('show');
+    const big = document.getElementById('big');
+    if (big) { big.classList.remove('show'); big.textContent = ''; }
     clearPressed();
-    show('select');
     settings.play = settings.play === 'boss' ? 'solo' : settings.play;
     saveSettings(); syncSettingsUI();
     renderSongList();
+    applyTheme(null);
+    if (typeof show === 'function') show('home');
+    syncTopBar();
+    try { if (window.__v7 && window.__v7.refreshHomeBadges) window.__v7.refreshHomeBadges(); } catch (e) {}
+    try { if (window.__v8 && window.__v8.refreshHome) window.__v8.refreshHome(); } catch (e) {}
+    try { if (window.__v8ui && window.__v8ui.syncHome) window.__v8ui.syncHome(); } catch (e) {}
   }
 
   /* ------------------------------ wiring -------------------------------- */
@@ -3698,6 +3831,10 @@
     bind('btnPause', pauseGame);
     bind('btnPauseSettings', () => { openModal('modalSettings'); syncSettingsUI(); });
     bind('btnResume', resumeGame);
+    bind('btnHudBgm', (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } setBgmMuted(!settings.bgmMuted); });
+    bind('btnHudSfx', (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } setSfxMuted(!settings.sfxMuted); });
+    bind('btnPauseBgm', (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } setBgmMuted(!settings.bgmMuted); });
+    bind('btnPauseSfx', (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } setSfxMuted(!settings.sfxMuted); });
     bind('btnRestart', () => { document.getElementById('pauseVeil').classList.remove('show'); startGame(G.song, G.diff, G.note, { mode: G.round ? G.round.mode : 'solo', stage: G.round && G.round.boss ? G.round.boss.def.stage : undefined, __charOk: true }); });
     bind('btnQuit', quitGame);
     bind('btnAgain', () => startGame(G.song, G.diff, G.note, { mode: G.round ? G.round.mode : 'solo', stage: G.round && G.round.boss ? G.round.boss.def.stage : undefined, __charOk: true }));
@@ -3715,6 +3852,7 @@
     const pcRange = document.getElementById('pcSpdRange');
     if (pcRange) pcRange.addEventListener('input', (e) => setSpeed(parseFloat(e.target.value) || 1));
     syncSpeedUI();
+    syncSoundButtons();
   }
 
   /* A user picked a local audio file: it becomes a song with a JS-built chart. */
@@ -3745,6 +3883,8 @@
   /* -------------------------------- init -------------------------------- */
   function init() {
     syncSettingsUI();
+    Mp3.setMuted(!!settings.bgmMuted);
+    Sound.setSfxMuted(!!settings.sfxMuted);
     applyTheme(SONGS[0]);
     renderSongList();
     wireSelectScreen();
@@ -3781,6 +3921,8 @@
       equippedSkin: equippedSkin, applyTheme: applyTheme,
       noteY: noteY, loadChart: loadChart, registerCustomSong: registerCustomSong,
       pressLane: pressLane, releaseLane: releaseLane, tryHit: tryHit, finish: finish,
+      setBgmMuted: setBgmMuted, setSfxMuted: setSfxMuted, syncSoundButtons: syncSoundButtons,
+      stopAll: stopAll, hushAudio: () => { try { Sound.stop(); Mp3.stop(); } catch (e) {} },
       songNoteCount: songNoteCount, songsRef: SONGS,
       geom: () => ({ W, H, laneW, receptorY, padLift, padH, dpr: DPR }),
       ui: { show: show, openModal: openModal, closeModal: closeModal }

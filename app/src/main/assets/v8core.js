@@ -1,5 +1,5 @@
 /* =========================================================================
-   Uvimmuwan beat · v8.3 core
+   Uvimmuwan beat · v8.4 core
    ---------------------------------------------------------------------------
    Season pass (Lv.1–100 + 특수 회원권), the deterministic 3-week Saturday
    maintenance window, 4-week character waves / 5-week map waves, the 150-floor
@@ -12,7 +12,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '8.3';
+  var VERSION = '8.4';
   window.UBM_VERSION = VERSION;
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
