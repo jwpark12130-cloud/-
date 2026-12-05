@@ -1540,6 +1540,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 #v7CenterChar .v7-cc-ring{position:absolute;left:50%;top:88%;width:118%;aspect-ratio:1/.5;
   transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--cc-hit);
   box-shadow:0 0 16px var(--cc-hit);opacity:0;pointer-events:none}
+/* v8.4: 동작 이름 배지 숨김 — 플레이 화면에 어떤 글자도 뜨지 않는다 */
+#v7CenterChar .v7-cc-act,.v7-cc-act{display:none !important;visibility:hidden !important}
 #v7CenterChar .v7-cc-act{position:absolute;left:50%;top:-1%;transform:translateX(-50%);
   font-style:normal;font-size:10px;font-weight:800;letter-spacing:.2px;white-space:nowrap;
   padding:2px 9px;border-radius:9px;color:#e6ecff;background:rgba(6,8,18,.62);

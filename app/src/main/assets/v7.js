@@ -3286,8 +3286,8 @@
       el.innerHTML =
         '<i class="v7-cc-glow" aria-hidden="true"></i>' +
         '<canvas class="v7-cc-cv" aria-hidden="true"></canvas>' +
-        '<i class="v7-cc-ring" aria-hidden="true"></i>' +
-        '<i class="v7-cc-act" aria-hidden="true"></i>';
+        '<i class="v7-cc-ring" aria-hidden="true"></i>';
+      /* v8.4: 동작 이름 배지(예: ⌨️ 컴퓨터 타자치기)는 플레이 화면에 표시하지 않는다 */
       stageEl.insertBefore(el, stageEl.firstChild);
     }
     return el;

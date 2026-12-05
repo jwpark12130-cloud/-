@@ -1714,13 +1714,11 @@
   }
 
   function setActChip(act) {
-    try {
-      if (!R.actEl) {
-        var host = document.getElementById('v7CenterChar');
-        R.actEl = host ? host.querySelector('.v7-cc-act') : null;
-      }
-      if (R.actEl) R.actEl.textContent = act.em + ' ' + act.ko;
-    } catch (err) {}
+    /* v8.4: the motion name pill (⌨️ 컴퓨터 타자치기 · ✌️ 손 브이 …) used to
+       float over the character's head during play.  It is not shown any more:
+       the node is never created, and anything already in the DOM is hidden by
+       the .v7-cc-act rule in style.css. */
+    return;
   }
 
   function frame(now) {
