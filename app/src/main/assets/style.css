@@ -1796,15 +1796,33 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
            recommended chips and the gacha opening
    ===================================================================== */
 /* the idol in the centre must stay readable — combo & judge sit at 45–55% */
-.combo.show{opacity:.50}
+/* v8.5: the combo is one of the two things a player looks at.  It used to be
+   drawn at 50% opacity right over the idol, which made it almost invisible on
+   a busy stage.  Full opacity, a dark outline and a higher layer keep it
+   readable on any character art, in any theme. */
+.combo{z-index:6}
+.combo.show{opacity:1}
+.combo b{
+  font-size:54px;
+  color:#ffffff;
+  background:none;-webkit-background-clip:border-box;background-clip:border-box;
+  -webkit-text-stroke:2px rgba(5,7,16,.55);
+  text-shadow:0 2px 0 rgba(5,7,16,.85),0 0 14px rgba(6,8,18,.95),0 0 26px rgba(124,140,255,.55),0 0 48px rgba(124,140,255,.35);
+  filter:drop-shadow(0 4px 10px rgba(0,0,0,.65));
+}
+.combo.show::before{
+  content:'';position:absolute;left:50%;top:50%;width:190px;height:120px;transform:translate(-50%,-52%);
+  border-radius:50%;background:radial-gradient(closest-side,rgba(5,7,16,.55),rgba(5,7,16,0));pointer-events:none;z-index:-1;
+}
+.combo span{color:#e8ecff;opacity:.95;text-shadow:0 1px 6px rgba(0,0,0,.95);font-size:11px;letter-spacing:5px}
 .judge.show{animation:v78JudgePop .42s ease-out}
 @keyframes v78JudgePop{
   0%{opacity:0;transform:translateY(10px) scale(.9)}
-  22%{opacity:.55;transform:translateY(0) scale(1.06)}
-  70%{opacity:.55;transform:translateY(-4px) scale(1)}
+  22%{opacity:.96;transform:translateY(0) scale(1.06)}
+  70%{opacity:.96;transform:translateY(-4px) scale(1)}
   100%{opacity:0;transform:translateY(-12px) scale(.98)}
 }
-.judge.perfect,.judge.great,.judge.good,.judge.miss{opacity:.55}
+.judge.perfect,.judge.great,.judge.good,.judge.miss{opacity:1}
 
 /* profile chips */
 .v78-prof{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:999px;

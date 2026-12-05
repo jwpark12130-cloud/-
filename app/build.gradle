@@ -10,8 +10,8 @@ android {
         applicationId "com.ubimuhwan.rhythm"
         minSdk 24
         targetSdk 34
-        versionCode 17
-        versionName "8.4"
+        versionCode 18
+        versionName "8.5"
     }
 
     // Signing: use DEBUG_KEYSTORE from the environment when the build machine has no

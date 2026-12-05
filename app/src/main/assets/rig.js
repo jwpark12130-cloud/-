@@ -1632,24 +1632,30 @@
       ctx.transform(fore, 0, shear, 1, 0, 0);
       ctx.translate(0, -footOffset);
 
-      var rimA = 0.12 + 0.12 * Math.sin(t * 2.1) + 0.20 * flash;
-      var rimShift = -turn * size * 0.10;
+      var rimA = 0.10 + 0.08 * Math.sin(t * 2.1) + 0.14 * flash;
+      /* v8.5: the rim used to be a full tinted copy of the artwork shifted by up
+         to 10% of the figure width, which read as a second character standing
+         behind the first.  It is now a soft halo on the exact same spot: no
+         offset, no duplicate figure, still a neon edge. */
+      var rimShift = 0;
       var base = tintFor(col.c1);
       if (base && rimA > 0.02) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = clamp(rimA, 0, 0.6);
-        ctx.drawImage(base, -size / 2 - size * 0.012 + rimShift, -size * 0.012, size, size);
+        ctx.globalAlpha = clamp(rimA, 0, 0.22);
+        try { ctx.filter = 'blur(' + Math.max(2, size * 0.012).toFixed(1) + 'px)'; } catch (e0) {}
+        ctx.drawImage(base, -size / 2, 0, size, size);
+        try { ctx.filter = 'none'; } catch (e1) {}
         ctx.restore();
       }
       var bodyFlash = (act.id === 'vsign' || act.id === 'wink')
-        ? (0.55 * aa * (0.3 + 0.7 * (1 - clamp(R.hitAge / 0.45, 0, 1)))) : 0;
+        ? (0.34 * aa * (0.3 + 0.7 * (1 - clamp(R.hitAge / 0.45, 0, 1)))) : 0;
       if (bodyFlash > 0.02) {
         var wt = tintFor('#ffffff');
         if (wt) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = clamp(bodyFlash, 0, 0.6);
+          ctx.globalAlpha = clamp(bodyFlash, 0, 0.34);
           ctx.drawImage(wt, -size / 2, 0, size, size);
           ctx.restore();
         }
@@ -1659,8 +1665,10 @@
         if (acc) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = clamp(0.34 * flash, 0, 0.40);
-          ctx.drawImage(acc, -size / 2 - size * 0.014 + rimShift * 0.7, -size * 0.01, size, size);
+          ctx.globalAlpha = clamp(0.24 * flash, 0, 0.30);
+          try { ctx.filter = 'blur(' + Math.max(2, size * 0.01).toFixed(1) + 'px)'; } catch (e2) {}
+          ctx.drawImage(acc, -size / 2, 0, size, size);
+          try { ctx.filter = 'none'; } catch (e3) {}
           ctx.restore();
         }
       }

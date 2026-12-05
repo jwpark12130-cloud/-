@@ -429,7 +429,15 @@
     intro: 'scrIntro', auth: 'scrAuth', home: 'scrHome', select: 'scrSelect',
     boss: 'scrBoss', game: 'scrGame', result: 'scrResult', room: 'scrRoom'
   };
+  /* v8.5: a play in progress owns the screen. Any other code path that tries
+     to switch screens while G.active (a stray timer, a hook, a resumed render)
+     is refused here instead of silently throwing the player back to the home
+     screen. Only quitGame() (G.leaving) and finish() may leave the stage. */
   function show(name) {
+    if (name !== 'game' && G.active && !G.leaving) {
+      try { console.warn('[v8.5] blocked screen switch to "' + name + '" during play'); } catch (e) {}
+      return;
+    }
     Object.keys(SCREENS).forEach((k) => {
       const el = document.getElementById(SCREENS[k]);
       if (!el) return;
@@ -470,13 +478,19 @@
   function makeChart(song, diffKey, noteKey) {
     if (diffKey === 'hard') diffKey = 'difficult';
     const nk = NOTE_MODES[noteKey] ? noteKey : 'melody';
-    const mkey = song.id + '|' + nk + '|' + diffKey;
+    const mkey = song.key + '|' + nk + '|' + diffKey;
     if (chartCache[mkey]) return chartCache[mkey];
     if (!chartReady(song)) return null;
     const d = CHART_DATA[song.key] || {};
     const modes = d.charts || d.notes || {};
-    const set = modes[nk] || modes.melody || {};
-    const raw = set[diffKey] || set[(diffKey === 'difficult' ? 'hard' : diffKey)] || [];
+    let set = modes[nk] || modes.melody || {};
+    let raw = set[diffKey] || set[(diffKey === 'difficult' ? 'hard' : diffKey)] || [];
+    /* v8.5: a mode that carries no chart for this difficulty falls back to the
+       melody chart instead of handing the player an empty stage */
+    if ((!raw || !raw.length) && nk !== 'melody') {
+      set = modes.melody || {};
+      raw = set[diffKey] || set[(diffKey === 'difficult' ? 'hard' : diffKey)] || [];
+    }
     const notes = raw.map((n) => ({ t: n[0], lane: n[1], hold: n[2] || 0, hit: false, state: 0 }));
     const chart = {
       notes: notes, start: notes.length ? notes[0].t : 2.6,
@@ -1465,13 +1479,14 @@
       }
       const el = this.el;
       const srcKey = song.url || song.key;
-      if (this.key !== srcKey) {
+      if (this.key !== srcKey || el.dataset.key !== srcKey || !el.getAttribute('src')) {
         const url = song.url || this.makeUrl(song.key);
         if (!url) return null;
         this.release();
         this.url = url;
         this.key = srcKey;
         this.failed = false;
+        el.dataset.key = srcKey;
         el.src = url;
         try { el.load(); } catch (e) {}
       }
@@ -1516,6 +1531,16 @@
     stop() {
       this.playing = false;
       if (this.el) { try { this.el.pause(); this.el.currentTime = 0; } catch (e) {} }
+    },
+    /* v8.5: 완전히 내려놓기 — 남은 음원이 다시 흘러나올 수 없게 한다 */
+    unload() {
+      this.playing = false;
+      if (this.el) {
+        try { this.el.pause(); } catch (e) {}
+        try { this.el.removeAttribute('src'); this.el.load(); } catch (e) {}
+        try { this.el.dataset.key = ''; } catch (e) {}
+      }
+      this.key = null; this.id = null; this.failed = false;
     },
     setMuted(m) {
       this.muted = !!m;
@@ -1631,7 +1656,7 @@
     particles: [], rings: [], renderSpeed: 1, raf: 0, lastFrame: 0, lyricIdx: -2, pauseAt: 0, frame: 0,
     speedMul: 1, shake: 0, fog: 0, holdDraws: 0, effects: [],
     round: null, item: { shield: 0, feverUntil: 0, auto: 0, autoCursor: 0, slowUntil: 0 },
-    itemUsed: 0, boss: null, grade: null, reward: ''
+    itemUsed: 0, boss: null, grade: null, reward: '', leaving: false
   };
 
   function accuracy() {
@@ -1914,6 +1939,8 @@
   /* ---------------------------- play setup ------------------------------ */
   function onPickSong(song) {
     Sound.ensure();
+    /* v8.5: a preview (music room / studio / voice) ends before the pick sheet */
+    hushEverything();
     if (settings.play === 'boss') { show('boss'); renderBossGrid(); return; }
     if (song.src !== 'synth') Mp3.prime(song);
     loadChart(song).then((ok) => {
@@ -1932,6 +1959,49 @@
     clearTimeout(resCountTimer);
     if (Mp3.onError) Mp3.onError = null;
   }
+
+  /* v8.5 · 하나의 판에 하나의 음원 -------------------------------------------------
+     Every player in the page (the game MP3 element, the music-room <audio>,
+     the studio preview, a shared-song preview, the WebAudio synth / holiday
+     piano, character voice lines) is stopped here before a song starts, so two
+     songs can never be heard at the same time. */
+  function hushEverything() {
+    try { Sound.stop(); } catch (e) {}
+    try { YT.stop(); } catch (e) {}
+    try { Mp3.stop(); } catch (e) {}
+    try {
+      const list = document.querySelectorAll('audio');
+      for (let i = 0; i < list.length; i++) {
+        const el = list[i];
+        try { el.pause(); } catch (e) {}
+        try { if (el.currentTime) el.currentTime = 0; } catch (e) {}
+      }
+    } catch (e) {}
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    try { if (window.__v8sheet && window.__v8sheet.stop) window.__v8sheet.stop(); } catch (e) {}
+    try { if (window.__fest && window.__fest.stopAudio) window.__fest.stopAudio(); } catch (e) {}
+  }
+  window.__hushAudio = hushEverything;
+
+  /* how many songs are audible right now — 0 or 1 is the only valid answer */
+  function audibleSources() {
+    const out = [];
+    try {
+      if (Mp3.el && !Mp3.el.paused && !Mp3.el.ended && Mp3.el.currentTime > 0) out.push('mp3:' + (Mp3.el.dataset.key || ''));
+    } catch (e) {}
+    try {
+      const list = document.querySelectorAll('audio');
+      for (let i = 0; i < list.length; i++) {
+        const el = list[i];
+        if (el === Mp3.el) continue;
+        if (!el.paused && !el.ended && el.currentTime > 0) out.push('audio:' + (el.id || el.getAttribute('src') || '?'));
+      }
+    } catch (e) {}
+    try { if (Sound.playing) out.push('synth'); } catch (e) {}
+    try { if (window.__v8sheet && window.__v8sheet.playing && window.__v8sheet.playing()) out.push('sheet'); } catch (e) {}
+    return out;
+  }
+  window.__audible = audibleSources;
 
   function makeRival(name, skill, team, seed) {
     return {
@@ -2041,6 +2111,9 @@
     if (!DIFFS[diffKey]) diffKey = 'normal';
     if (!NOTE_MODES[noteKey]) noteKey = settings.note || 'melody';
     const mode = (opts && opts.mode) || 'solo';
+    G.leaving = false;
+    /* v8.5: nothing else in the page may keep singing while this song starts */
+    hushEverything();
     stopAll();
     G.song = song;
     G.diff = diffKey;
@@ -2654,7 +2727,9 @@
     const lines = G.song.lyrics;
     let idx = -1;
     for (let i = 0; i < lines.length; i++) {
-      if (lines[i][0] <= G.time + 0.2) idx = i; else break;
+      /* v8.5: 가사는 그 줄의 첫 노트와 같은 시각에 바뀐다(채보를 가사 타임라인에서
+         만들었으므로 지연 0). 예전의 0.2초 선행은 자막만 먼저 뜨게 했다. */
+      if (lines[i][0] <= G.time + 0.001) idx = i; else break;
     }
     if (idx < 0) { box.classList.remove('show'); return; }
     if (idx !== G.lyricIdx) {
@@ -3719,7 +3794,10 @@
 
   function quitGame() {
     /* v8.4: 나가면 곡·효과음·예약된 오실레이터·카운트다운 타이머를 모두 즉시 멈추고
-       곡 목록이 아니라 메인(홈) 화면으로 돌아간다 */
+       곡 목록이 아니라 메인(홈) 화면으로 돌아간다
+       v8.5: 이 함수만이 플레이 중 화면을 홈으로 돌려놓을 수 있다(show() 가드) */
+    G.leaving = true;
+    hushEverything();
     stopAll();
     G.active = false;
     G.paused = false;
@@ -3745,6 +3823,7 @@
     try { if (window.__v7 && window.__v7.refreshHomeBadges) window.__v7.refreshHomeBadges(); } catch (e) {}
     try { if (window.__v8 && window.__v8.refreshHome) window.__v8.refreshHome(); } catch (e) {}
     try { if (window.__v8ui && window.__v8ui.syncHome) window.__v8ui.syncHome(); } catch (e) {}
+    G.leaving = false;
   }
 
   /* ------------------------------ wiring -------------------------------- */
@@ -3829,6 +3908,8 @@
       if (el) el.addEventListener('click', fn);
     };
     bind('btnPause', pauseGame);
+    /* v8.5: a always-visible 나가기 in the HUD (the pause sheet's 나가기 too) */
+    bind('btnHudQuit', quitGame);
     bind('btnPauseSettings', () => { openModal('modalSettings'); syncSettingsUI(); });
     bind('btnResume', resumeGame);
     bind('btnHudBgm', (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } setBgmMuted(!settings.bgmMuted); });
@@ -3900,6 +3981,8 @@
     window.__rhythm = {
       game: G, songs: SONGS, settings: settings, start: startGame, finish: finish,
       quit: quitGame,
+      hush: hushEverything, audible: audibleSources,
+      get leaving() { return G.leaving; },
       now: songTime, pause: pauseGame, resume: resumeGame, accuracy: accuracy,
       makeChart: makeChart, sound: Sound, mp3: Mp3, judge: JUDGE, setSpeed: setSpeed, burst: burst,
       speedStr: speedStr, chartData: CHART_DATA, holdGeom: holdGeom,

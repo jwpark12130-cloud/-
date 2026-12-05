@@ -484,7 +484,7 @@
   }
 
   window.__fest = {
-    version: '8.4',
+    version: '8.5',
     init: init,
     open: open,
     close: close,

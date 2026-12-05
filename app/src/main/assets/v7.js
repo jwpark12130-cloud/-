@@ -75,6 +75,12 @@
   }
   function screen(name) {
     var map = { intro: 'scrIntro', auth: 'scrAuth', home: 'scrHome', select: 'scrSelect', boss: 'scrBoss', game: 'scrGame', result: 'scrResult', room: 'scrRoom' };
+    /* v8.5: 같은 가드 — 플레이 중에는 나가기/결과 화면 말고는 화면을 뺏지 않는다 */
+    var G = window.__rhythm && window.__rhythm.game;
+    if (name !== 'game' && name !== 'result' && G && G.active && !G.leaving) {
+      try { console.warn('[v8.5] v7 screen("' + name + '") blocked during play'); } catch (e) {}
+      return;
+    }
     Object.keys(map).forEach(function (k) {
       var el = document.getElementById(map[k]);
       if (el) el.classList.toggle('is-active', k === name);
@@ -4546,7 +4552,7 @@
     if (help) help.textContent = 'Uvimmuwan beat · 플레이 방법';
     var foot = $('#scrHome .homefoot') && $('#scrHome .homefoot').parentNode;
     var tiny = $('#scrHome > .home > p.tiny');
-    if (tiny) tiny.innerHTML = '기록·보석·스킨·칭호는 계정에 저장돼요 · 유뷤무환(@유뷤무환11) · Uvimmuwan beat v8.4';
+    if (tiny) tiny.innerHTML = '기록·보석·스킨·칭호는 계정에 저장돼요 · 유뷤무환(@유뷤무환11) · Uvimmuwan beat v8.5';
   }
 
   function bindRedeem() {
@@ -4685,9 +4691,9 @@
   }
 
   /* public hooks used by app.js */
-  window.UBM_VERSION = '8.4';
+  window.UBM_VERSION = '8.5';
   window.__v7 = {
-    version: '8.4',
+    version: '8.5',
     characters: CHARACTERS,
     charByStage: charByStage,
     titles: TITLES,

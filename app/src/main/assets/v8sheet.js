@@ -171,8 +171,7 @@
     var E = api(); if (!E) return null;
     var song = E.songs.filter(function (s) { return s.key === key; })[0];
     if (!song) return null;
-    if (audio) { try { audio.pause(); } catch (e) {} }
-    synth.playing = false;
+    stopPlayback();
     sel.song = song;
     sel.chart = null;
     sel.info = null;
@@ -399,8 +398,7 @@
     var toastEl = document.getElementById('toast');
     if (host && toastEl) host.insertBefore(scr, toastEl); else if (host) host.appendChild(scr);
     $('#btnMusicBack').addEventListener('click', function () {
-      if (audio) { try { audio.pause(); } catch (e) {} }
-      synth.playing = false;
+      stopPlayback();
       window.__v8ui.show('home');
     });
     $('#v8mPlay').addEventListener('click', function () { togglePlay(); });
@@ -433,8 +431,22 @@
     };
   }
 
+  /* v8.5: 게임에서 곡을 시작할 때 감상실 미리듣기도 반드시 멈춘다 */
+  function stopPlayback() {
+    if (audio) { try { audio.pause(); } catch (e) {} }
+    synth.playing = false;
+    setPlayIcon(false);
+    if (raf) { try { cancelAnimationFrame(raf); } catch (e) {} raf = 0; }
+    return true;
+  }
+  function playing() {
+    if (audio && !audio.paused) return true;
+    return !!synth.playing;
+  }
+
   window.__v8sheet = {
     init: initScreen, open: open, select: select, state: state, build: buildSheet,
+    stop: stopPlayback, playing: playing,
     info: function () { return sel.info; }, svg: sheetSVG, xml: function (info) { return musicXML(info || sel.info); },
     html: function (info, svg) { return sheetHTML(info || sel.info, svg || sel.svg); }, download: download,
     downloadBuilt: function (fmt, built) { return download(fmt, built); },

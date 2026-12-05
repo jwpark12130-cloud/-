@@ -1401,9 +1401,9 @@
   /* ---- v7.6 glitch splash: circular progress + ▶ 게임 시작 gate -------
      The splash markup is in the HTML, so it is on screen from the first paint
      and cannot be beaten by a slow boot: the neon U.M emblem glitches while the
-     SVG ring fills 0% -> 100% over ~1.5s (at most ~4.2s even when the network
-     hangs). The ▶ 게임 시작 button stays hidden/disabled until the ring is
-     full, and the splash leaves ONLY when the player taps it. */
+     SVG ring fills 0% -> 100% over ~15s (v8.5). The ▶ 게임 시작 button stays
+     hidden/disabled until the ring is full, and the splash leaves ONLY when the
+     player taps it. */
   var splashEl = document.getElementById('v7Splash');
   var splRing = document.getElementById('v7SpRing');
   var splPct = document.getElementById('v7SpPct');
@@ -1412,9 +1412,9 @@
   var splGo = document.getElementById('v7SpGo');
   var splT0 = (window.performance && performance.now) ? performance.now() : Date.now();
   var nowFn = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
-  var SPL_MS = 1500;          /* ring 0 -> ~100% in this time */
+  var SPL_MS = 15000;         /* v8.5: ring 0 -> ~100% over 15s (was 1.5s) */
   var SPL_BOOT_CAP = 92;      /* held here until the app has actually booted */
-  var SPL_HARD = 4200;        /* never let a stuck boot keep the door shut */
+  var SPL_HARD = 16000;       /* never let a stuck boot keep the door shut */
   var splC = splRing ? (parseFloat(splRing.getAttribute('stroke-dasharray')) || 427.26) : 427.26;
   var splBooted = false, splReady = false, splLeaving = false, splRaf = 0;
   try {

@@ -439,6 +439,26 @@
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .v8snd{ display: flex; align-items: center; gap: 5px; flex: 0 0 auto; position: relative; z-index: 9; }
+/* v8.5: a always-visible way out of a song.  Placed in the second HUD row
+   (below the status bar on every phone) with a 44px tap target. */
+.v8QuitBtn{
+  flex: 0 0 auto; min-width: 56px; height: 38px; padding: 0 10px; border-radius: 11px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 900; letter-spacing: -.2px; line-height: 1;
+  color: #ffd9e2; background: rgba(255,93,143,.16); border: 1px solid rgba(255,93,143,.45);
+  position: relative; z-index: 9; pointer-events: auto; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+.v8QuitBtn:active{ transform: scale(.94); background: rgba(255,93,143,.3); }
+@media (max-width: 419px){
+  .judge-hint{ display: none; }
+  .hud2 > .v7-ab, .hud2 .v7-ab{ display: none; }
+}
+.v8QuitBtn{ font-size: 12px; }
+@media (max-width: 379px){
+  .hud2 .v7-ab{ display: none; }
+  .v8QuitBtn{ min-width: 48px; padding: 0 7px; font-size: 11px; }
+}
 .v8SoundBtn{
   width: 38px; height: 38px; min-width: 38px; border-radius: 11px;
   display: grid; place-items: center; font-size: 17px; line-height: 1;

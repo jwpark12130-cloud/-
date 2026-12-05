@@ -22,6 +22,12 @@
      ====================================================================== */
   var SCREEN = { season: 'scrSeason', tower: 'scrTower', gacha: 'scrGacha', music: 'scrMusic', roster: null };
   function show(name) {
+    /* v8.5: 플레이 중에는 v8 화면도 끼어들지 못한다 */
+    var GG = window.__rhythm && window.__rhythm.game;
+    if (GG && GG.active && !GG.leaving) {
+      try { console.warn('[v8.5] v8 screen("' + name + '") blocked during play'); } catch (e) {}
+      return;
+    }
     $$('#app > .screen').forEach(function (el) { el.classList.remove('is-active'); });
     var id = SCREEN[name];
     if (id) {
